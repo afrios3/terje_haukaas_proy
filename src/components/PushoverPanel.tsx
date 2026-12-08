@@ -6,7 +6,8 @@ import { curvaPushover } from '../engine/index.ts'
 import { COLORES_FLUENCIA, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
 import { PushoverChart } from './PushoverChart.tsx'
-import { Card, Segmented, Toggle } from './ui.tsx'
+import { csv, descargar } from '../lib/exportar.ts'
+import { Card, MiniButton, Segmented, Toggle } from './ui.tsx'
 
 const ETIQUETA_U = ['ux₄ [cm]', 'uy₄ [cm]', 'θ₄ [rad]']
 const ETIQUETA_F = ['Fx [T]', 'Fy [T]', 'M [T·cm]']
@@ -39,7 +40,30 @@ export function PushoverPanel() {
   const fluencias = curva ? [...curva.primera.keys()].sort((a, b) => a - b) : []
 
   return (
-    <Card title="Pushover" right={<span className="text-xs text-slate-400">0 → u₄</span>}>
+    <Card
+      title="Pushover"
+      right={
+        curva ? (
+          <MiniButton
+            title="Curva u–F (CSV)"
+            onClick={() =>
+              descargar(
+                'pushover.csv',
+                csv([
+                  [ETIQUETA_U[s.comp], ETIQUETA_F[s.comp]],
+                  ...curva.u.map((u, k) => [u, curva.F[k]]),
+                ]),
+                'text/csv',
+              )
+            }
+          >
+            CSV
+          </MiniButton>
+        ) : (
+          <span className="text-xs text-slate-400">0 → u₄</span>
+        )
+      }
+    >
       <Toggle label="Calcular pushover" checked={s.on} onChange={s.setOn} />
       {s.on && curva && (
         <div className="mt-2 flex flex-col gap-2">

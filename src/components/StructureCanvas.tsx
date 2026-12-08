@@ -4,7 +4,7 @@
 // Coordenadas: el modelo usa y hacia arriba; en SVG y crece hacia abajo → svgY = −y.
 
 import { useEffect, useMemo, useRef } from 'react'
-import type { PointerEvent as RPointerEvent } from 'react'
+import type { KeyboardEvent, PointerEvent as RPointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { curvaDeformada } from '../engine/index.ts'
 import type { Modelo } from '../engine/index.ts'
@@ -106,14 +106,20 @@ export function StructureCanvas() {
   )
   const v = useVista(s.modelo)
   const svgRef = useRef<SVGSVGElement>(null)
-  const arrastre = useRef<{ activo: boolean; raf: number; pend: P | null }>({
-    activo: false,
+  const arrastre = useRef<{ modo: 'nudo' | 'giro' | null; raf: number; pend: P | null }>({
+    modo: null,
     raf: 0,
     pend: null,
   })
 
   const n4 = s.modelo.nodos[s.modelo.nodos.length - 1]
   const pos4: P = [n4.coord[0] + s.escala * s.u4[0], n4.coord[1] + s.escala * s.u4[1]]
+
+  // manija de giro (3 GDL): ángulo visual φ = θ·kG, horario desde la vertical (giro + horario)
+  const kG = 5 * s.escala
+  const rGiro = 15 * v.k
+  const phi = s.ngdl === 3 ? s.u4[2] * kG : 0
+  const manija: P = [pos4[0] + rGiro * Math.sin(phi), pos4[1] + rGiro * Math.cos(phi)]
 
   // ------------------------------------------------------------ arrastre
   const aModelo = (e: RPointerEvent): P | null => {
@@ -131,28 +137,63 @@ export function StructureCanvas() {
     const st = useApp.getState()
     const nodo = st.modelo.nodos[st.modelo.nodos.length - 1]
     const u = [...st.u4]
-    u[0] = (a.pend[0] - nodo.coord[0]) / st.escala
-    u[1] = (a.pend[1] - nodo.coord[1]) / st.escala
+    if (a.modo === 'giro' && u.length === 3) {
+      // θ a partir del ángulo de la manija respecto del nudo desplazado
+      const cx = nodo.coord[0] + st.escala * u[0]
+      const cy = nodo.coord[1] + st.escala * u[1]
+      const ang = Math.atan2(a.pend[0] - cx, a.pend[1] - cy) // horario desde la vertical
+      u[2] = +(ang / (5 * st.escala)).toFixed(6)
+    } else {
+      u[0] = +((a.pend[0] - nodo.coord[0]) / st.escala).toFixed(5)
+      u[1] = +((a.pend[1] - nodo.coord[1]) / st.escala).toFixed(5)
+    }
     a.pend = null
     st.setU4(u)
   }
 
+  // el modo se lee del atributo data-modo del círculo (nudo o manija de giro)
   const onDown = (e: RPointerEvent<SVGCircleElement>) => {
     e.preventDefault()
+    e.stopPropagation()
+    svgRef.current?.focus({ preventScroll: true }) // habilita el teclado
     svgRef.current?.setPointerCapture(e.pointerId)
-    arrastre.current.activo = true
+    arrastre.current.modo = e.currentTarget.dataset.modo === 'giro' ? 'giro' : 'nudo'
   }
   const onMove = (e: RPointerEvent<SVGSVGElement>) => {
     const a = arrastre.current
-    if (!a.activo) return
+    if (!a.modo) return
     a.pend = aModelo(e)
     if (!a.raf) a.raf = requestAnimationFrame(aplicar) // máx. 1 actualización por cuadro
   }
   const onUp = (e: RPointerEvent<SVGSVGElement>) => {
-    arrastre.current.activo = false
+    arrastre.current.modo = null
     if (svgRef.current?.hasPointerCapture(e.pointerId)) {
       svgRef.current.releasePointerCapture(e.pointerId)
     }
+  }
+
+  // ------------------------------------------------------------ teclado
+  // flechas: ux/uy ± 0.01 cm (Shift 0.001) · [ ]: θ ± 0.001 rad (Shift 0.0001)
+  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
+    const st = useApp.getState()
+    const fino = e.shiftKey
+    const du = fino ? 0.001 : 0.01
+    const dt = fino ? 0.0001 : 0.001
+    const mov: Record<string, [number, number]> = {
+      ArrowLeft: [0, -du],
+      ArrowRight: [0, du],
+      ArrowDown: [1, -du],
+      ArrowUp: [1, du],
+    }
+    if (mov[e.key]) {
+      const [c, d] = mov[e.key]
+      st.setU4Comp(c, +(st.u4[c] + d).toFixed(6))
+    } else if (st.params.ngdl === 3 && (e.key === '[' || e.key === ']')) {
+      st.setU4Comp(2, +(st.u4[2] + (e.key === ']' ? dt : -dt)).toFixed(7))
+    } else {
+      return
+    }
+    e.preventDefault()
   }
 
   // ------------------------------------------------------------ rueda → θ4 (listener no pasivo)
@@ -184,11 +225,15 @@ export function StructureCanvas() {
   const dF: P = normaF > 1e-9 ? [(largoF * Ff[0]) / normaF, (largoF * Ff[1]) / normaF] : [0, 0]
 
   return (
-    <div className="relative">
+    <div className="relative flex min-h-[320px] flex-1 flex-col">
       <svg
         ref={svgRef}
+        data-plot="estructura"
+        tabIndex={0}
+        aria-label="Estructura: arrastre el nudo 4; flechas del teclado mueven u4"
         viewBox={`${x0} ${-y1} ${x1 - x0} ${y1 - y0}`}
-        className="h-[min(68vh,720px)] w-full touch-none select-none"
+        className="min-h-0 w-full flex-1 touch-none rounded-lg outline-none select-none"
+        onKeyDown={onKey}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
@@ -249,10 +294,12 @@ export function StructureCanvas() {
         {s.estado.elementos.map((e, i) => {
           const curva = curvaDeformada(e, s.escala, 40) as P[]
           const N = e.qb[0]
+          // etiqueta a distinta altura por barra para que no se tapen donde convergen
+          const f = [0.3, 0.52, 0.3][i] ?? 0.4
           const midP: P =
             curva.length === 2
-              ? [(curva[0][0] + curva[1][0]) / 2, (curva[0][1] + curva[1][1]) / 2]
-              : curva[Math.floor(curva.length / 2)]
+              ? [curva[0][0] + f * (curva[1][0] - curva[0][0]), curva[0][1] + f * (curva[1][1] - curva[0][1])]
+              : curva[Math.round(f * (curva.length - 1))]
           return (
             <g key={`d${i}`}>
               <polyline
@@ -264,8 +311,13 @@ export function StructureCanvas() {
                 fill="none"
                 vectorEffect="non-scaling-stroke"
               />
-              <g transform={`translate(${toSvg(midP).join(',')})`}>
-                <rect x={-18 * k} y={-3.2 * k} width={36 * k} height={(e.fluye ? 9.6 : 5.6) * k} rx={1.2 * k} fill="white" opacity={0.85} />
+              <g
+                transform={`translate(${toSvg(midP).join(',')})`}
+                stroke="white"
+                strokeWidth={0.9 * k}
+                strokeLinejoin="round"
+                paintOrder="stroke"
+              >
                 <text fontSize={fs * 0.85} textAnchor="middle" y={0.9 * k} fill={colorN(N)}>
                   E{i + 1}: N = {fmt(N, 2)} T
                 </text>
@@ -292,8 +344,50 @@ export function StructureCanvas() {
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
           className="cursor-grab active:cursor-grabbing"
+          data-modo="nudo"
           onPointerDown={onDown}
         />
+
+        {/* manija de giro θ4 (solo 3 GDL) */}
+        {s.ngdl === 3 && (
+          <g>
+            <circle
+              cx={pos4[0]}
+              cy={-pos4[1]}
+              r={rGiro}
+              fill="none"
+              stroke="#7c3aed"
+              strokeOpacity={0.35}
+              strokeDasharray="3 3"
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+            />
+            <line
+              x1={pos4[0]}
+              y1={-pos4[1]}
+              x2={manija[0]}
+              y2={-manija[1]}
+              stroke="#7c3aed"
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+              pointerEvents="none"
+            />
+            <circle
+              cx={manija[0]}
+              cy={-manija[1]}
+              r={2.2 * k}
+              fill="#7c3aed"
+              stroke="white"
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+              className="cursor-grab active:cursor-grabbing"
+              data-modo="giro"
+              onPointerDown={onDown}
+            >
+              <title>Arrastre para girar θ₄ (giro ×{kG} en pantalla)</title>
+            </circle>
+          </g>
+        )}
         <text x={pos4[0] + 5 * k} y={-pos4[1] + 6 * k} fontSize={fs * 0.85} fill="#c2410c">
           u₄ = ({fmt(s.u4[0], 4)}, {fmt(s.u4[1], 4)}) cm
           {s.ngdl === 3 && (
@@ -311,9 +405,9 @@ export function StructureCanvas() {
         <span><b style={{ color: COLOR.fuerza }}>➜</b> F resistente</span>
         <span className="text-slate-400">escala {s.escala}×</span>
       </div>
-      <p className="mt-1 text-center text-xs text-slate-400">
-        Arrastre el nudo 4 (●)
-        {s.ngdl === 3 ? ' · Rueda del ratón: θ₄ (Shift = paso fino)' : ''}
+      <p className="mt-1 shrink-0 text-center text-xs text-slate-400">
+        Arrastre el nudo 4 (●) · Flechas del teclado: u₄ ±0.01 cm
+        {s.ngdl === 3 ? ' · θ₄: manija morada, rueda o [ ]' : ''} · Shift = paso fino
       </p>
     </div>
   )

@@ -3,7 +3,8 @@
 // en cada actualización solo cambian el valor (3 decimales) y el color:
 //   rojo positivo · azul negativo · gris ≈ 0.
 
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import type { Estado, Modelo, NGdl } from '../engine/index.ts'
 import { fmt } from '../lib/format.ts'
 
@@ -16,6 +17,7 @@ interface Def {
   d?: P // traslación: vector de la flecha
   atras?: boolean // la flecha termina en el nudo (en vez de salir de él)
   lado?: 1 | -1 // giro: etiqueta a la derecha o izquierda
+  ancla?: 'start' | 'end' // traslación vertical: etiqueta hacia un lado (evita choques entre nudos)
 }
 
 interface Esquema {
@@ -49,10 +51,18 @@ function color(v: number) {
  * del nudo hacia +x (o +y) la flecha correspondiente se dibuja llegando al nudo.
  * dirBarras: suma de los vectores unitarios nudo → otro extremo de cada barra.
  */
-function flechasNudo(p: P, ngdl: NGdl, nums: number[], d: number, dirBarras: P, lado: 1 | -1 = -1): Def[] {
+function flechasNudo(
+  p: P,
+  ngdl: NGdl,
+  nums: number[],
+  d: number,
+  dirBarras: P,
+  lado: 1 | -1 = -1,
+  anclaY?: 'start' | 'end',
+): Def[] {
   const out: Def[] = [
     { tipo: 't', p, num: nums[0], d: mul(EX, d), atras: dirBarras[0] > 0.3 },
-    { tipo: 't', p, num: nums[1], d: mul(EY, d), atras: dirBarras[1] > 0.3 },
+    { tipo: 't', p, num: nums[1], d: mul(EY, d), atras: dirBarras[1] > 0.3, ancla: anclaY },
   ]
   if (ngdl === 3) out.push({ tipo: 'r', p, num: nums[2], lado })
   return out
@@ -134,10 +144,10 @@ function esquemasEstructura(modelo: Modelo, ngdl: NGdl): Record<'all' | 'final',
   const r = 0.055
   const fs = 0.048
   const caja: Esquema['caja'] = [
-    Math.min(...pts.map((p) => p[0])) - 0.5,
-    Math.min(...pts.map((p) => p[1])) - 0.28,
-    Math.max(...pts.map((p) => p[0])) + 0.55,
-    Math.max(...pts.map((p) => p[1])) + 0.26,
+    Math.min(...pts.map((p) => p[0])) - 0.42,
+    Math.min(...pts.map((p) => p[1])) - 0.26,
+    Math.max(...pts.map((p) => p[0])) + 0.45,
+    Math.max(...pts.map((p) => p[1])) + 0.24,
   ]
   // suma de direcciones unitarias de las barras que llegan a cada nudo
   const dirs: P[] = pts.map(() => [0, 0])
@@ -154,8 +164,17 @@ function esquemasEstructura(modelo: Modelo, ngdl: NGdl): Record<'all' | 'final',
     barras,
     apoyos: [],
     nudos,
+    // nudos de los extremos: etiqueta vertical hacia afuera, para no chocar con el vecino
     flechas: modelo.nodos.flatMap((n, k) =>
-      flechasNudo(pts[k], ngdl, n.idx.map((x) => x + 1), d, dirs[k], -1),
+      flechasNudo(
+        pts[k],
+        ngdl,
+        n.idx.map((x) => x + 1),
+        d,
+        dirs[k],
+        -1,
+        pts[k][0] < 0.25 ? 'end' : pts[k][0] > 0.75 ? 'start' : undefined,
+      ),
     ),
     caja,
     d,
@@ -185,14 +204,13 @@ function Punta({ fin, dir, h, w, fill }: { fin: P; dir: P; h: number; w: number;
   return <polygon points={tri} fill={fill} />
 }
 
-function Flecha({ def, valor, e }: { def: Def; valor: number; e: Esquema }) {
+function Flecha({ def, valor, e, fs }: { def: Def; valor: number; e: Esquema; fs: number }) {
   const c = color(valor)
   const v = Math.abs(valor) < 5e-4 ? 0 : valor
   const texto = `${def.num}: ${fmt(v, 3)}`
   const h = e.d * 0.28
   const w = e.d * 0.13
   const sw = e.d * 0.05 * U
-  const fs = e.fs * U
 
   if (def.tipo === 't' && def.d) {
     const ini = def.atras ? add(def.p, mul(def.d, -1)) : def.p
@@ -202,7 +220,7 @@ function Flecha({ def, valor, e }: { def: Def; valor: number; e: Esquema }) {
     const etiqueta = add(def.p, mul(def.d, sgn * 1.18))
     const dx = sgn * def.d[0]
     const dy = sgn * def.d[1]
-    const anchor = dx > 1e-9 ? 'start' : dx < -1e-9 ? 'end' : 'middle'
+    const anchor = def.ancla ?? (dx > 1e-9 ? 'start' : dx < -1e-9 ? 'end' : 'middle')
     const baseline = dy > 1e-9 ? 'auto' : dy < -1e-9 ? 'hanging' : 'middle'
     const [tx, ty] = sv(etiqueta)
     return (
@@ -254,29 +272,62 @@ function Apoyo({ p, ngdl, s }: { p: P; ngdl: NGdl; s: number }) {
   )
 }
 
+/** pixeles por unidad SVG del dibujo ya renderizado (para letras de tamaño fijo en pantalla) */
+function usePxPorUnidad(ref: RefObject<SVGSVGElement | null>, vbW: number, vbH: number) {
+  const [px, setPx] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const svg = ref.current
+    if (!svg) return
+    const medir = () => {
+      const r = svg.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) setPx(Math.min(r.width / vbW, r.height / vbH))
+    }
+    const ro = new ResizeObserver(medir) // también avisa al empezar a observar
+    ro.observe(svg)
+    return () => ro.disconnect()
+  }, [ref, vbW, vbH])
+  return px
+}
+
+const LETRA_PX = 10.5 // tamaño de las etiquetas en pantalla (esquemas del elemento)
+const LETRA_PX_ESTRUCTURA = 9.5 // ALL / FINAL: más nudos en el mismo ancho
+
 function Diagrama({
   titulo,
   sub,
   e,
   valores,
   ngdl,
-  alto,
+  maxAlto,
+  letraPx = LETRA_PX,
+  className = '',
 }: {
   titulo: string
   sub: string
   e: Esquema
   valores: number[]
   ngdl: NGdl
-  alto: string
+  maxAlto: string
+  letraPx?: number
+  className?: string
 }) {
   const [x0, y0, x1, y1] = e.caja
+  const ref = useRef<SVGSVGElement>(null)
+  const vbW = (x1 - x0) * U
+  const vbH = (y1 - y0) * U
+  const px = usePxPorUnidad(ref, vbW, vbH)
+  const fs = px ? letraPx / px : e.fs * U
   return (
-    <figure className="rounded-xl border border-slate-200 bg-white p-2">
+    <figure className={`rounded-xl border border-slate-200 bg-white px-2 pt-1.5 pb-1 ${className}`}>
       <figcaption className="mb-1 flex items-baseline justify-between px-1">
         <span className="text-xs font-semibold tracking-wide text-navy">{titulo}</span>
         <span className="font-mono text-[11px] text-slate-400">{sub}</span>
       </figcaption>
-      <svg viewBox={`${x0 * U} ${-y1 * U} ${(x1 - x0) * U} ${(y1 - y0) * U}`} className={`w-full ${alto}`}>
+      <svg
+        ref={ref}
+        viewBox={`${x0 * U} ${-y1 * U} ${vbW} ${vbH}`}
+        className={`mx-auto block h-auto w-[calc(100%-1.5rem)] overflow-visible ${maxAlto}`}
+      >
         {e.barras.map(([a, b], k) => (
           <line
             key={k}
@@ -299,7 +350,7 @@ function Diagrama({
               key={n.nombre}
               x={sv(n.p)[0] - e.d * 0.3 * U}
               y={sv(n.p)[1] - (arriba ? e.d * 0.3 * U : 0)}
-              fontSize={e.fs * 0.9 * U}
+              fontSize={fs * 0.9}
               fill="#94a3b8"
               textAnchor="end"
               dominantBaseline={arriba ? 'auto' : 'middle'}
@@ -309,7 +360,7 @@ function Diagrama({
           )
         })}
         {e.flechas.map((f, k) => (
-          <Flecha key={k} def={f} valor={valores[k] ?? 0} e={e} />
+          <Flecha key={k} def={f} valor={valores[k] ?? 0} e={e} fs={fs} />
         ))}
       </svg>
     </figure>
@@ -324,23 +375,43 @@ export function DofDiagrams({ modelo, estado, k }: { modelo: Modelo; estado: Est
   const e = estado.elementos[k]
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <p className="text-xs text-slate-500">
         Elemento {k + 1} · fuerzas en T y T·cm ·{' '}
         <span className="text-red-600">+</span> / <span className="text-blue-600">−</span>
       </p>
-      <Diagrama titulo="BASIC" sub="qb" e={el.basic} valores={e.qb} ngdl={ngdl} alto="h-24" />
-      <Diagrama titulo="LOCAL" sub="pl" e={el.local} valores={e.pl} ngdl={ngdl} alto="h-28" />
-      <Diagrama
-        titulo="GLOBAL"
-        sub={`Fg · θ = ${fmt(ele.thetaDegrees, 1)}°`}
-        e={el.global}
-        valores={e.fg}
-        ngdl={ngdl}
-        alto="h-44"
-      />
-      <Diagrama titulo="ALL" sub="Fa (incl. reacciones)" e={st.all} valores={estado.Fa} ngdl={ngdl} alto="h-72" />
-      <Diagrama titulo="FINAL" sub="Ff" e={st.final} valores={estado.Ff} ngdl={ngdl} alto="h-64" />
+      {/* xl: 2 columnas (Basic|Local, Global|Final) y All a todo el ancho → los 5 en una vista */}
+      <div data-diagramas className="grid gap-2 xl:grid-cols-2">
+        <Diagrama titulo="BASIC" sub="qb" e={el.basic} valores={e.qb} ngdl={ngdl} maxAlto="max-h-24" />
+        <Diagrama titulo="LOCAL" sub="pl" e={el.local} valores={e.pl} ngdl={ngdl} maxAlto="max-h-28" />
+        <Diagrama
+          titulo="GLOBAL"
+          sub={`Fg · θ = ${fmt(ele.thetaDegrees, 1)}°`}
+          e={el.global}
+          valores={e.fg}
+          ngdl={ngdl}
+          maxAlto="max-h-[180px]"
+        />
+        <Diagrama
+          titulo="FINAL"
+          sub="Ff"
+          e={st.final}
+          valores={estado.Ff}
+          ngdl={ngdl}
+          maxAlto="max-h-[180px]"
+          letraPx={LETRA_PX_ESTRUCTURA}
+        />
+        <Diagrama
+          titulo="ALL"
+          sub="Fa (con reacciones)"
+          e={st.all}
+          valores={estado.Fa}
+          ngdl={ngdl}
+          maxAlto="max-h-[270px]"
+          letraPx={LETRA_PX_ESTRUCTURA}
+          className="xl:col-span-2"
+        />
+      </div>
     </div>
   )
 }

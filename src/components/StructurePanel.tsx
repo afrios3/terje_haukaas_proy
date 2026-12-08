@@ -3,7 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { colorSigno, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
 import { StructureCanvas } from './StructureCanvas.tsx'
-import { Card } from './ui.tsx'
+import { descargarPNG, descargarSVG, svgDeElemento } from '../lib/exportar.ts'
+import { Card, MiniButton } from './ui.tsx'
 
 export function StructurePanel() {
   const { estado, u4 } = useApp(useShallow((s) => ({ estado: s.estado, u4: s.u4 })))
@@ -14,11 +15,32 @@ export function StructurePanel() {
     ...(n3 ? [{ k: 'M', v: estado.Ff[2], u: 'T·cm' }] : []),
   ]
 
+  const exportar = (tipo: 'svg' | 'png') => {
+    const svg = document.querySelector<SVGSVGElement>('svg[data-plot="estructura"]')
+    if (!svg) return
+    const datos = svgDeElemento(svg)
+    if (tipo === 'svg') descargarSVG('estructura.svg', datos)
+    else descargarPNG('estructura.png', datos)
+  }
+
   return (
-    <Card title="Estructura">
+    <Card
+      className="flex flex-col lg:min-h-0 lg:flex-1"
+      title="Estructura"
+      right={
+        <div className="flex gap-1.5">
+          <MiniButton onClick={() => exportar('svg')} title="Descargar plot como SVG">
+            SVG
+          </MiniButton>
+          <MiniButton onClick={() => exportar('png')} title="Descargar plot como PNG">
+            PNG
+          </MiniButton>
+        </div>
+      }
+    >
       <StructureCanvas />
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-3 grid shrink-0 gap-4 sm:grid-cols-2">
         <div>
           <p className="mb-1 text-xs text-slate-500">Fuerza resistente en nudo 4</p>
           <div className="flex flex-wrap gap-2">

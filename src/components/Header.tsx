@@ -1,7 +1,66 @@
-export function Header() {
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { MiniButton } from './ui.tsx'
+
+const ENLACES: { href: string; texto: string; titulo: string; icono: ReactNode }[] = [
+  {
+    href: 'https://civil-terje.sites.olt.ubc.ca/files/2023/08/Computational-Stiffness-Method.pdf',
+    texto: 'Fuente (Haukaas)',
+    titulo: 'T. Haukaas — Computational Stiffness Method (PDF, UBC)',
+    icono: (
+      <path d="M4 2h6l4 4v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm6 0v4h4M5.5 9h5M5.5 11.5h5" />
+    ),
+  },
+  {
+    href: 'http://u-c01kbs3.tail5889ea.ts.net:8083/projects/sub_proyectos_010/repository/terje_haukaas_proy',
+    texto: 'Repositorio',
+    titulo: 'Código fuente (Redmine)',
+    icono: <path d="M6 4L2 8l4 4M10 4l4 4-4 4" />,
+  },
+  {
+    href: 'https://www.instagram.com/griss.utpl/',
+    texto: 'GRISS',
+    titulo: 'Grupo GRISS · UTPL en Instagram',
+    icono: (
+      <path d="M8 14s-5-3.2-5-7a3 3 0 0 1 5-2.2A3 3 0 0 1 13 7c0 3.8-5 7-5 7z" />
+    ),
+  },
+]
+
+function Enlace({ href, texto, titulo, icono }: (typeof ENLACES)[number]) {
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-3">
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={titulo}
+      className="flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-600 outline-none hover:border-slate-300 hover:bg-slate-50 hover:text-navy focus-visible:ring-2 focus-visible:ring-blue-200"
+    >
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {icono}
+      </svg>
+      <span className="hidden md:inline">{texto}</span>
+    </a>
+  )
+}
+
+export function Header() {
+  const [copiado, setCopiado] = useState(false)
+
+  const copiarEnlace = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+    } catch {
+      // http sin TLS: el portapapeles puede no estar disponible → selección manual
+      window.prompt('Copie el enlace:', window.location.href)
+    }
+    setCopiado(true)
+    setTimeout(() => setCopiado(false), 1500)
+  }
+
+  return (
+    <header className="shrink-0 border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-[1900px] items-center justify-between gap-4 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <svg viewBox="0 0 32 32" className="h-8 w-8 text-navy" aria-hidden>
             <path
@@ -22,7 +81,15 @@ export function Header() {
             </p>
           </div>
         </div>
-        <span className="hidden text-xs text-slate-400 sm:block">Análisis no lineal · UTPL</span>
+        <div className="flex items-center gap-2">
+          {ENLACES.map((e) => (
+            <Enlace key={e.href} {...e} />
+          ))}
+          <MiniButton onClick={copiarEnlace} title="El enlace guarda parámetros y u₄">
+            {copiado ? '✓ Enlace copiado' : 'Copiar enlace'}
+          </MiniButton>
+          <span className="hidden text-xs text-slate-400 xl:block">Análisis no lineal · UTPL</span>
+        </div>
       </div>
     </header>
   )

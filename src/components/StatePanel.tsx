@@ -4,7 +4,8 @@ import type { Estado, NGdl } from '../engine/index.ts'
 import { colorSigno, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
 import { DofDiagrams } from './DofDiagrams.tsx'
-import { Card, Segmented } from './ui.tsx'
+import { componerSVG, csv, descargar, descargarPNG, descargarSVG } from '../lib/exportar.ts'
+import { Card, MiniButton, Segmented } from './ui.tsx'
 
 function etiquetas(ngdl: NGdl) {
   return ngdl === 2
@@ -122,9 +123,51 @@ export function StatePanel() {
       setVista: st.setVista,
     })),
   )
+  const exportarCSV = () => {
+    const est = s.estado
+    const e = est.elementos[s.eleSel]
+    const et = etiquetas(est.ngdl)
+    const filas: (string | number)[][] = [['bloque', 'gdl', 'u [cm|rad]', 'F [T|T·cm]']]
+    et.bu.forEach((g, i) => filas.push([`BASICO E${s.eleSel + 1}`, `${g}/${et.bf[i]}`, e.ub[i], e.qb[i]]))
+    et.l.forEach((g, i) => filas.push([`LOCAL E${s.eleSel + 1}`, g, e.ul[i], e.pl[i]]))
+    et.g.forEach((g, i) => filas.push([`GLOBAL E${s.eleSel + 1}`, g, e.ug[i], e.fg[i]]))
+    est.ua.forEach((u, d) =>
+      filas.push(['ALL', `${d + 1} N${Math.floor(d / est.ngdl) + 1}-${et.nudo[d % est.ngdl]}`, u, est.Fa[d]]),
+    )
+    est.libres.forEach((_, j) => filas.push(['FINAL', `${j + 1} N4-${et.nudo[j]}`, est.uf[j], est.Ff[j]]))
+    descargar(`estados_E${s.eleSel + 1}.csv`, csv(filas), 'text/csv')
+  }
+
+  const exportarDiagramas = (tipo: 'svg' | 'png') => {
+    const cont = document.querySelector<HTMLElement>('[data-diagramas]')
+    if (!cont) return
+    const datos = componerSVG(cont)
+    if (tipo === 'svg') descargarSVG(`diagramas_E${s.eleSel + 1}.svg`, datos)
+    else descargarPNG(`diagramas_E${s.eleSel + 1}.png`, datos)
+  }
+
   return (
-    <Card title="Estados">
-      <div className="mb-4 flex flex-col gap-2">
+    <Card
+      title="Estados"
+      right={
+        <div className="flex gap-1.5">
+          <MiniButton onClick={exportarCSV} title="Valores de los 5 estados (CSV)">
+            CSV
+          </MiniButton>
+          {s.vista === 'diagramas' && (
+            <>
+              <MiniButton onClick={() => exportarDiagramas('svg')} title="Diagramas como SVG">
+                SVG
+              </MiniButton>
+              <MiniButton onClick={() => exportarDiagramas('png')} title="Diagramas como PNG">
+                PNG
+              </MiniButton>
+            </>
+          )}
+        </div>
+      }
+    >
+      <div className="mb-3 flex flex-col gap-2">
         <Segmented
           options={[0, 1, 2].map((k) => ({ value: k, label: `Elemento ${k + 1}` }))}
           value={s.eleSel}

@@ -39,6 +39,7 @@ export function NumberField({
   onCommit,
   min,
   step = 'any',
+  stacked = false,
 }: {
   label: string
   unit?: string
@@ -46,6 +47,7 @@ export function NumberField({
   onCommit: (v: number) => void
   min?: number
   step?: number | 'any'
+  stacked?: boolean // etiqueta arriba del campo (formato compacto en 2 columnas)
 }) {
   const [draft, setDraft] = useState(String(value))
   const num = Number(draft)
@@ -57,8 +59,14 @@ export function NumberField({
   }
 
   return (
-    <label className="grid grid-cols-[1fr_7.5rem] items-center gap-2 text-sm">
-      <span className="text-slate-600">
+    <label
+      className={
+        stacked
+          ? 'flex flex-col gap-0.5 text-sm'
+          : 'grid grid-cols-[1fr_7.5rem] items-center gap-2 text-sm'
+      }
+    >
+      <span className={stacked ? 'text-xs text-slate-600' : 'text-slate-600'}>
         {label} {unit && <span className="text-xs text-slate-400">[{unit}]</span>}
       </span>
       <input
@@ -99,7 +107,7 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-3 py-1 text-left text-sm"
+      className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
     >
       <span>
         <span className="text-slate-700">{label}</span>
@@ -136,7 +144,7 @@ export function Segmented<T extends string | number>({
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-md px-3 py-1 transition-colors ${
+          className={`flex-1 rounded-md px-2 py-1 whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-200 ${
             o.value === value
               ? 'bg-white font-medium text-navy shadow-sm'
               : 'text-slate-500 hover:text-slate-700'
@@ -146,5 +154,27 @@ export function Segmented<T extends string | number>({
         </button>
       ))}
     </div>
+  )
+}
+
+/** botón pequeño para acciones secundarias (exportar, copiar, reiniciar) */
+export function MiniButton({
+  children,
+  onClick,
+  title,
+}: {
+  children: ReactNode
+  onClick: () => void
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-500 outline-none hover:border-slate-300 hover:bg-slate-50 hover:text-navy focus-visible:ring-2 focus-visible:ring-blue-200"
+    >
+      {children}
+    </button>
   )
 }

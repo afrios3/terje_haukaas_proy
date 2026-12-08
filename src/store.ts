@@ -5,6 +5,7 @@
 import { create } from 'zustand'
 import { calcularEstados, construirModelo } from './engine/index.ts'
 import type { Estado, Modelo, ModelParams, NGdl } from './engine/index.ts'
+import { escribirURL, leerURL } from './lib/url.ts'
 
 export type Vista = 'tabla' | 'diagramas'
 export type ParamNumerico = Exclude<keyof ModelParams, 'ngdl'>
@@ -47,9 +48,20 @@ interface AppState {
 
 const ceros = (ngdl: NGdl) => new Array<number>(ngdl).fill(0)
 
+// estado inicial: valores por defecto, reemplazados por los de la URL si existen
+const INICIAL = leerURL({
+  params: DEFAULT_PARAMS,
+  escala: 20,
+  u4: ceros(DEFAULT_PARAMS.ngdl),
+  limitarFy: true,
+  pushoverOn: true,
+  pushoverComp: 1,
+  eleSel: 0,
+  vista: 'tabla',
+})
+
 export const useApp = create<AppState>()((set, get) => {
-  const modelo0 = construirModelo(DEFAULT_PARAMS)
-  const u40 = ceros(DEFAULT_PARAMS.ngdl)
+  const modelo0 = construirModelo(INICIAL.params)
 
   /** recalcula modelo (si cambian parámetros) y estado */
   const recalcular = (cambios: Partial<AppState>, reconstruir: boolean) => {
@@ -60,16 +72,9 @@ export const useApp = create<AppState>()((set, get) => {
   }
 
   return {
-    params: DEFAULT_PARAMS,
-    escala: 20,
-    u4: u40,
-    limitarFy: true,
-    pushoverOn: true,
-    pushoverComp: 1,
-    eleSel: 0,
-    vista: 'tabla',
+    ...INICIAL,
     modelo: modelo0,
-    estado: calcularEstados(modelo0, u40, true),
+    estado: calcularEstados(modelo0, INICIAL.u4, INICIAL.limitarFy),
 
     setParam: (clave, valor) => {
       if (!Number.isFinite(valor) || get().params[clave] === valor) return
@@ -115,4 +120,11 @@ export const useApp = create<AppState>()((set, get) => {
     setEleSel: (eleSel) => set({ eleSel }),
     setVista: (vista) => set({ vista }),
   }
+})
+
+// sincroniza la URL (como máximo cada 200 ms, para no saturar el historial al arrastrar)
+let timer: ReturnType<typeof setTimeout> | undefined
+useApp.subscribe((st) => {
+  clearTimeout(timer)
+  timer = setTimeout(() => escribirURL(st), 200)
 })
