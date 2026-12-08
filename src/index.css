@@ -5,4 +5,16 @@
   --color-navy: #071b2b;
 }
 
-body { @apply bg-slate-100 text-slate-800; }
+body {
+  @apply bg-slate-100 text-slate-800 antialiased;
+}
+
+/* sin flechas en los campos numéricos */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
