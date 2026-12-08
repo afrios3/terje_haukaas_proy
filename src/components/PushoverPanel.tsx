@@ -1,10 +1,15 @@
-// Fase 3: interruptor y cálculo. El gráfico llega en la fase 6.
+// Pushover: camino proporcional u(λ) = λ·u4, λ ∈ [0, 1]. Se puede encender y apagar;
+// apagado no se calcula ni se dibuja nada.
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { curvaPushover } from '../engine/index.ts'
-import { fmt } from '../lib/format.ts'
+import { COLORES_FLUENCIA, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
+import { PushoverChart } from './PushoverChart.tsx'
 import { Card, Segmented, Toggle } from './ui.tsx'
+
+const ETIQUETA_U = ['ux₄ [cm]', 'uy₄ [cm]', 'θ₄ [rad]']
+const ETIQUETA_F = ['Fx [T]', 'Fy [T]', 'M [T·cm]']
 
 export function PushoverPanel() {
   const s = useApp(
@@ -31,6 +36,7 @@ export function PushoverPanel() {
     { value: 1 as const, label: 'uy' },
     ...(s.ngdl === 3 ? [{ value: 2 as const, label: 'θ' }] : []),
   ]
+  const fluencias = curva ? [...curva.primera.keys()].sort((a, b) => a - b) : []
 
   return (
     <Card title="Pushover" right={<span className="text-xs text-slate-400">0 → u₄</span>}>
@@ -38,22 +44,31 @@ export function PushoverPanel() {
       {s.on && curva && (
         <div className="mt-2 flex flex-col gap-2">
           <Segmented options={comps} value={s.comp} onChange={s.setComp} />
-          <div className="grid h-32 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
-            Gráfico (fase 6)
+          <PushoverChart
+            u={curva.u}
+            F={curva.F}
+            primera={curva.primera}
+            etiquetaU={ETIQUETA_U[s.comp]}
+            etiquetaF={ETIQUETA_F[s.comp]}
+          />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <span>
+              <span className="text-orange-500">●</span> actual: {fmt(curva.u.at(-1) ?? 0, 4)} /{' '}
+              {fmt(curva.F.at(-1) ?? 0, 2)}
+            </span>
+            {fluencias.length === 0 ? (
+              <span>sin fluencia</span>
+            ) : (
+              fluencias.map((k) => (
+                <span key={k}>
+                  <b style={{ color: COLORES_FLUENCIA[k] }}>×</b> fluye E{k + 1}
+                </span>
+              ))
+            )}
           </div>
-          <p className="font-mono text-xs text-slate-500">
-            {curva.u.length} puntos · final: u = {fmt(curva.u.at(-1) ?? 0, 4)}, F ={' '}
-            {fmt(curva.F.at(-1) ?? 0, 2)}
-          </p>
-          <p className="text-xs text-slate-500">
-            Primera fluencia:{' '}
-            {curva.primera.size === 0
-              ? 'ninguna'
-              : [...curva.primera.keys()]
-                  .sort()
-                  .map((k) => `E${k + 1}`)
-                  .join(', ')}
-          </p>
+          {!s.limitarFy && (
+            <p className="text-xs text-amber-600">Límite fy·A desactivado: respuesta elástica.</p>
+          )}
         </div>
       )}
     </Card>

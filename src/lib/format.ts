@@ -10,3 +10,6 @@ export function colorSigno(v: number, tol = 1e-6): string {
   if (v < -tol) return 'text-blue-600'
   return 'text-slate-400'
 }
+
+/** color de la marca de primera fluencia por barra (E1, E2, E3) */
+export const COLORES_FLUENCIA = ['#dc2626', '#16a34a', '#a16207']
