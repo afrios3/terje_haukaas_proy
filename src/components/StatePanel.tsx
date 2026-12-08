@@ -1,8 +1,9 @@
-// Panel derecho: pestaña "Tabla" (funcional) y "Diagramas" (fase 5).
+// Panel derecho: pestañas "Tabla" y "Diagramas".
 import { useShallow } from 'zustand/react/shallow'
 import type { Estado, NGdl } from '../engine/index.ts'
 import { colorSigno, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
+import { DofDiagrams } from './DofDiagrams.tsx'
 import { Card, Segmented } from './ui.tsx'
 
 function etiquetas(ngdl: NGdl) {
@@ -114,6 +115,7 @@ export function StatePanel() {
   const s = useApp(
     useShallow((st) => ({
       estado: st.estado,
+      modelo: st.modelo,
       eleSel: st.eleSel,
       vista: st.vista,
       setEleSel: st.setEleSel,
@@ -140,9 +142,7 @@ export function StatePanel() {
       {s.vista === 'tabla' ? (
         <Tabla estado={s.estado} k={s.eleSel} />
       ) : (
-        <div className="grid h-64 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-400">
-          Diagramas Basic / Local / Global / All / Final (fase 5)
-        </div>
+        <DofDiagrams modelo={s.modelo} estado={s.estado} k={s.eleSel} />
       )}
     </Card>
   )
