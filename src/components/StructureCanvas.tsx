@@ -1,0 +1,320 @@
+// Plot interactivo (SVG): geometría original, deformada, fuerzas y arrastre del nudo 4.
+//  - Arrastrar el nudo 4 (●) impone u4 = (posición − original) / escala.
+//  - Rueda del ratón sobre el plot: giro θ4 (solo 3 GDL). Shift = paso fino.
+// Coordenadas: el modelo usa y hacia arriba; en SVG y crece hacia abajo → svgY = −y.
+
+import { useEffect, useMemo, useRef } from 'react'
+import type { PointerEvent as RPointerEvent } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { curvaDeformada } from '../engine/index.ts'
+import type { Modelo } from '../engine/index.ts'
+import { fmt } from '../lib/format.ts'
+import { useApp } from '../store.ts'
+
+type P = [number, number]
+
+const COLOR = {
+  traccion: '#dc2626',
+  compresion: '#2563eb',
+  cero: '#334155',
+  fuerza: '#16a34a',
+  nudo: '#f97316',
+  navy: '#071b2b',
+}
+
+const toSvg = ([x, y]: P): P => [x, -y]
+const pts = (ps: P[]) => ps.map((p) => toSvg(p).join(',')).join(' ')
+
+/** paso "bonito" para la grilla: 1, 2, 5 × 10ⁿ */
+function pasoBonito(rango: number, n = 6): number {
+  const bruto = rango / n
+  const p10 = 10 ** Math.floor(Math.log10(bruto))
+  const f = bruto / p10
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p10
+}
+
+/** caja de visualización fija (depende solo de la geometría, no de u4) */
+function useVista(modelo: Modelo) {
+  return useMemo(() => {
+    const xs = modelo.nodos.map((n) => n.coord[0])
+    const ys = modelo.nodos.map((n) => n.coord[1])
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1)
+    const m = 0.32 * span
+    const x0 = Math.min(...xs) - m
+    const x1 = Math.max(...xs) + m
+    const y0 = Math.min(...ys) - m
+    const y1 = Math.max(...ys) + m
+    return { x0, x1, y0, y1, span, k: span / 100, paso: pasoBonito(Math.max(x1 - x0, y1 - y0)) }
+  }, [modelo])
+}
+
+function Flecha({ p, d, color, k }: { p: P; d: P; color: string; k: number }) {
+  const L = Math.hypot(d[0], d[1])
+  if (L < 1e-12) return null
+  const u: P = [d[0] / L, d[1] / L]
+  const fin: P = [p[0] + d[0], p[1] + d[1]]
+  const h = 3.2 * k // largo de la punta
+  const w = 1.6 * k
+  const base: P = [fin[0] - u[0] * h, fin[1] - u[1] * h]
+  const n: P = [-u[1], u[0]]
+  const tri: P[] = [fin, [base[0] + n[0] * w, base[1] + n[1] * w], [base[0] - n[0] * w, base[1] - n[1] * w]]
+  return (
+    <g>
+      <polyline points={pts([p, base])} stroke={color} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+      <polygon points={pts(tri)} fill={color} />
+    </g>
+  )
+}
+
+function Apoyo({ p, ngdl, k }: { p: P; ngdl: number; k: number }) {
+  const [x, y] = toSvg(p)
+  const s = 4 * k
+  if (ngdl === 2) {
+    // articulado
+    return (
+      <g>
+        <polygon points={`${x},${y} ${x - s},${y - 1.6 * s} ${x + s},${y - 1.6 * s}`} fill={COLOR.navy} />
+        <line x1={x - 1.4 * s} y1={y - 1.6 * s} x2={x + 1.4 * s} y2={y - 1.6 * s} stroke={COLOR.navy} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      </g>
+    )
+  }
+  // empotrado (achurado)
+  return (
+    <g stroke={COLOR.navy} vectorEffect="non-scaling-stroke">
+      <line x1={x - 1.5 * s} y1={y} x2={x + 1.5 * s} y2={y} strokeWidth={4} vectorEffect="non-scaling-stroke" />
+      {[-1.2, -0.6, 0, 0.6, 1.2].map((t) => (
+        <line key={t} x1={x + t * s} y1={y} x2={x + t * s + 0.6 * s} y2={y - 0.8 * s} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      ))}
+    </g>
+  )
+}
+
+function colorN(N: number) {
+  return N > 1e-9 ? COLOR.traccion : N < -1e-9 ? COLOR.compresion : COLOR.cero
+}
+
+export function StructureCanvas() {
+  const s = useApp(
+    useShallow((st) => ({
+      modelo: st.modelo,
+      estado: st.estado,
+      u4: st.u4,
+      escala: st.escala,
+      ngdl: st.params.ngdl,
+      setU4: st.setU4,
+    })),
+  )
+  const v = useVista(s.modelo)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const arrastre = useRef<{ activo: boolean; raf: number; pend: P | null }>({
+    activo: false,
+    raf: 0,
+    pend: null,
+  })
+
+  const n4 = s.modelo.nodos[s.modelo.nodos.length - 1]
+  const pos4: P = [n4.coord[0] + s.escala * s.u4[0], n4.coord[1] + s.escala * s.u4[1]]
+
+  // ------------------------------------------------------------ arrastre
+  const aModelo = (e: RPointerEvent): P | null => {
+    const svg = svgRef.current
+    const ctm = svg?.getScreenCTM()
+    if (!svg || !ctm) return null
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
+    return [q.x, -q.y]
+  }
+
+  const aplicar = () => {
+    const a = arrastre.current
+    a.raf = 0
+    if (!a.pend) return
+    const st = useApp.getState()
+    const nodo = st.modelo.nodos[st.modelo.nodos.length - 1]
+    const u = [...st.u4]
+    u[0] = (a.pend[0] - nodo.coord[0]) / st.escala
+    u[1] = (a.pend[1] - nodo.coord[1]) / st.escala
+    a.pend = null
+    st.setU4(u)
+  }
+
+  const onDown = (e: RPointerEvent<SVGCircleElement>) => {
+    e.preventDefault()
+    svgRef.current?.setPointerCapture(e.pointerId)
+    arrastre.current.activo = true
+  }
+  const onMove = (e: RPointerEvent<SVGSVGElement>) => {
+    const a = arrastre.current
+    if (!a.activo) return
+    a.pend = aModelo(e)
+    if (!a.raf) a.raf = requestAnimationFrame(aplicar) // máx. 1 actualización por cuadro
+  }
+  const onUp = (e: RPointerEvent<SVGSVGElement>) => {
+    arrastre.current.activo = false
+    if (svgRef.current?.hasPointerCapture(e.pointerId)) {
+      svgRef.current.releasePointerCapture(e.pointerId)
+    }
+  }
+
+  // ------------------------------------------------------------ rueda → θ4 (listener no pasivo)
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      const st = useApp.getState()
+      if (st.params.ngdl !== 3) return
+      e.preventDefault()
+      const paso = e.shiftKey ? 0.0001 : 0.001
+      st.setU4Comp(2, +(st.u4[2] + (e.deltaY < 0 ? paso : -paso)).toFixed(6))
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [])
+
+  // ------------------------------------------------------------ dibujo
+  const { x0, x1, y0, y1, k, paso } = v
+  const fs = 3.4 * k // tamaño de letra
+  const gridX: number[] = []
+  const gridY: number[] = []
+  for (let x = Math.ceil(x0 / paso) * paso; x <= x1; x += paso) gridX.push(x)
+  for (let y = Math.ceil(y0 / paso) * paso; y <= y1; y += paso) gridY.push(y)
+
+  const Ff = s.estado.Ff
+  const normaF = Math.hypot(Ff[0], Ff[1])
+  const largoF = 0.12 * (x1 - x0)
+  const dF: P = normaF > 1e-9 ? [(largoF * Ff[0]) / normaF, (largoF * Ff[1]) / normaF] : [0, 0]
+
+  return (
+    <div className="relative">
+      <svg
+        ref={svgRef}
+        viewBox={`${x0} ${-y1} ${x1 - x0} ${y1 - y0}`}
+        className="h-[min(68vh,720px)] w-full touch-none select-none"
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        {/* grilla */}
+        <g stroke="#e2e8f0" strokeWidth={1} vectorEffect="non-scaling-stroke">
+          {gridX.map((x) => (
+            <line key={`gx${x}`} x1={x} y1={-y1} x2={x} y2={-y0} vectorEffect="non-scaling-stroke" />
+          ))}
+          {gridY.map((y) => (
+            <line key={`gy${y}`} x1={x0} y1={-y} x2={x1} y2={-y} vectorEffect="non-scaling-stroke" />
+          ))}
+        </g>
+        <g fill="#94a3b8" fontSize={fs * 0.8}>
+          {gridX.map((x) => (
+            <text key={`tx${x}`} x={x + 0.8 * k} y={-y0 - 1.2 * k}>
+              {Math.round(x)}
+            </text>
+          ))}
+          {gridY.map((y) => (
+            <text key={`ty${y}`} x={x0 + 1 * k} y={-y - 0.8 * k}>
+              {Math.round(y)}
+            </text>
+          ))}
+        </g>
+
+        {/* geometría original */}
+        {s.modelo.elementos.map((e) => (
+          <polyline
+            key={`o${e.name}`}
+            points={pts([e.nodeI.coord, e.nodeJ.coord])}
+            stroke="#94a3b8"
+            strokeWidth={1.2}
+            strokeDasharray="6 5"
+            fill="none"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+
+        {/* apoyos */}
+        {s.modelo.nodos.slice(0, 3).map((n) => (
+          <g key={`a${n.name}`}>
+            <Apoyo p={n.coord} ngdl={s.ngdl} k={k} />
+            <text
+              x={n.coord[0]}
+              y={-n.coord[1] - 8 * k}
+              fontSize={fs}
+              fontWeight={600}
+              textAnchor="middle"
+              fill={COLOR.navy}
+            >
+              N{n.name}
+            </text>
+          </g>
+        ))}
+
+        {/* deformada */}
+        {s.estado.elementos.map((e, i) => {
+          const curva = curvaDeformada(e, s.escala, 40) as P[]
+          const N = e.qb[0]
+          const midP: P =
+            curva.length === 2
+              ? [(curva[0][0] + curva[1][0]) / 2, (curva[0][1] + curva[1][1]) / 2]
+              : curva[Math.floor(curva.length / 2)]
+          return (
+            <g key={`d${i}`}>
+              <polyline
+                points={pts(curva)}
+                stroke={colorN(N)}
+                strokeWidth={3.5}
+                strokeDasharray={e.fluye ? '10 6' : undefined}
+                strokeLinecap="round"
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+              />
+              <g transform={`translate(${toSvg(midP).join(',')})`}>
+                <rect x={-18 * k} y={-3.2 * k} width={36 * k} height={(e.fluye ? 9.6 : 5.6) * k} rx={1.2 * k} fill="white" opacity={0.85} />
+                <text fontSize={fs * 0.85} textAnchor="middle" y={0.9 * k} fill={colorN(N)}>
+                  E{i + 1}: N = {fmt(N, 2)} T
+                </text>
+                {e.fluye && (
+                  <text fontSize={fs * 0.75} textAnchor="middle" y={4.9 * k} fill="#b45309">
+                    fluye
+                  </text>
+                )}
+              </g>
+            </g>
+          )
+        })}
+
+        {/* fuerza resistente en nudo 4 */}
+        <Flecha p={pos4} d={dF} color={COLOR.fuerza} k={k} />
+
+        {/* nudo 4 arrastrable */}
+        <circle
+          cx={pos4[0]}
+          cy={-pos4[1]}
+          r={3.2 * k}
+          fill={COLOR.nudo}
+          stroke={COLOR.navy}
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+          className="cursor-grab active:cursor-grabbing"
+          onPointerDown={onDown}
+        />
+        <text x={pos4[0] + 5 * k} y={-pos4[1] + 6 * k} fontSize={fs * 0.85} fill="#c2410c">
+          u₄ = ({fmt(s.u4[0], 4)}, {fmt(s.u4[1], 4)}) cm
+          {s.ngdl === 3 && (
+            <tspan x={pos4[0] + 5 * k} dy={fs}>
+              θ₄ = {fmt(s.u4[2], 5)} rad
+            </tspan>
+          )}
+        </text>
+      </svg>
+
+      {/* leyenda */}
+      <div className="pointer-events-none absolute top-2 right-2 flex flex-col gap-0.5 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-slate-600 shadow-sm">
+        <span><b style={{ color: COLOR.traccion }}>━</b> tracción</span>
+        <span><b style={{ color: COLOR.compresion }}>━</b> compresión</span>
+        <span><b style={{ color: COLOR.fuerza }}>➜</b> F resistente</span>
+        <span className="text-slate-400">escala {s.escala}×</span>
+      </div>
+      <p className="mt-1 text-center text-xs text-slate-400">
+        Arrastre el nudo 4 (●)
+        {s.ngdl === 3 ? ' · Rueda del ratón: θ₄ (Shift = paso fino)' : ''}
+      </p>
+    </div>
+  )
+}

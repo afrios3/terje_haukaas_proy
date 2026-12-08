@@ -1,7 +1,8 @@
-// Fase 3: resumen numérico. En la fase 4 se reemplaza por el plot SVG interactivo.
+// Plot interactivo + resumen numérico (Ff, u4, N por barra).
 import { useShallow } from 'zustand/react/shallow'
 import { colorSigno, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
+import { StructureCanvas } from './StructureCanvas.tsx'
 import { Card } from './ui.tsx'
 
 export function StructurePanel() {
@@ -14,10 +15,8 @@ export function StructurePanel() {
   ]
 
   return (
-    <Card title="Estructura" className="flex min-h-[420px] flex-col">
-      <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-400">
-        Plot interactivo (fase 4): arrastrar el nudo 4, deformada y fuerzas.
-      </div>
+    <Card title="Estructura">
+      <StructureCanvas />
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
