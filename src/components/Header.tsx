@@ -12,9 +12,9 @@ const ENLACES: { href: string; texto: string; titulo: string; icono: ReactNode }
     ),
   },
   {
-    href: 'http://u-c01kbs3.tail5889ea.ts.net:8083/projects/sub_proyectos_010/repository/terje_haukaas_proy',
+    href: 'https://github.com/afrios3/terje_haukaas_proy',
     texto: 'Repositorio',
-    titulo: 'Código fuente (Redmine)',
+    titulo: 'Código fuente (GitHub)',
     icono: <path d="M6 4L2 8l4 4M10 4l4 4-4 4" />,
   },
   {

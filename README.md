@@ -24,6 +24,9 @@ pushover.
   pendiente b·k (b = 0 elastoplástico perfecto, b = 1 elástico; sin memoria, carga monótona).
 - **Motor no lineal** (2 GDL): residual R = λ·F_ref − F̃(u), K_t = Σ Tbgᵀ·k_t·Tbg,
   Newton-Raphson con control de cargas (tangente o K inicial) y campo ‖R(ux, uy)‖.
+- **Panel Newton-Raphson**: F_ref, TOL, n pasos (λ = i/n), máx. iteraciones, K_t o K₀,
+  selector de λ y botón **Ir a ★** (tecla **S**) que lleva u₄ a la solución del paso.
+  Todo queda en el enlace (URL).
 - **Exportar**: CSV (estados, pushover), SVG/PNG (plot y diagramas).
 - **Enlace compartible**: el estado completo queda en la URL (`Copiar enlace`).
 

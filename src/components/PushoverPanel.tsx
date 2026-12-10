@@ -18,6 +18,7 @@ export function PushoverPanel() {
       modelo: st.modelo,
       u4: st.u4,
       limitarFy: st.limitarFy,
+      b: st.b,
       on: st.pushoverOn,
       comp: st.pushoverComp,
       ngdl: st.params.ngdl,
@@ -28,8 +29,8 @@ export function PushoverPanel() {
 
   // solo se calcula si está encendido
   const curva = useMemo(
-    () => (s.on ? curvaPushover(s.modelo, s.u4, s.comp, 150, s.limitarFy) : null),
-    [s.on, s.modelo, s.u4, s.comp, s.limitarFy],
+    () => (s.on ? curvaPushover(s.modelo, s.u4, s.comp, 150, s.limitarFy, s.b) : null),
+    [s.on, s.modelo, s.u4, s.comp, s.limitarFy, s.b],
   )
 
   const comps = [
@@ -91,7 +92,7 @@ export function PushoverPanel() {
             )}
           </div>
           {!s.limitarFy && (
-            <p className="text-xs text-amber-600">Límite fy·A desactivado: respuesta elástica.</p>
+            <p className="text-xs text-amber-600">Backbone desactivada: respuesta elástica.</p>
           )}
         </div>
       )}

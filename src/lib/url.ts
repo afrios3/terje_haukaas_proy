@@ -1,13 +1,22 @@
-// Estado en la URL: #/?A=25&E=2038.9&I=1000&fy=3.5&g=2&x4=150&y4=-300&esc=20&u=0.3,-1&lim=1&po=1&c=1&e=0&v=t
+// Estado en la URL: #/?A=25&E=2038.9&I=1000&fy=3.5&g=2&x4=150&y4=-300&esc=20&u=0.3,-1&lim=1&b=0.02
+//   &F=20,-240&tol=1e-6&np=20&m=t&it=50&lam=1&rg=4,4&po=1&c=1&e=0&v=t
 // Copiando el enlace, otra persona abre exactamente el mismo estado.
 
-import type { ModelParams, NGdl } from '../engine/index.ts'
+import type { MetodoNR, ModelParams, NGdl } from '../engine/index.ts'
 
 export interface EstadoURL {
   params: ModelParams
   escala: number
   u4: number[]
   limitarFy: boolean
+  b: number
+  Fref: [number, number]
+  tol: number
+  nPasos: number
+  metodo: MetodoNR
+  maxIt: number
+  lam: number
+  rango: [number, number]
   pushoverOn: boolean
   pushoverComp: 0 | 1 | 2
   eleSel: number
@@ -39,6 +48,17 @@ export function leerURL(def: EstadoURL): EstadoURL {
   }
   const u = (q.get('u') ?? '').split(',').map((s) => num(s, 0))
   const u4 = Array.from({ length: ngdl }, (_, k) => u[k] ?? 0)
+  const par = (clave: string, d: [number, number], positivo = false): [number, number] => {
+    const v = (q.get(clave) ?? '').split(',').map((t, k) => num(t, d[k] ?? 0))
+    const ok = (x: number | undefined, dd: number) =>
+      x === undefined || (positivo && !(x > 0)) ? dd : x
+    return [ok(v[0], d[0]), ok(v[1], d[1])]
+  }
+  const entero = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v)))
+  const metodo: MetodoNR = q.get('m') === 'i' ? 'inicial' : q.get('m') === 't' ? 'tangente' : def.metodo
+  const nPasos = entero(num(q.get('np'), def.nPasos), 1, 200)
+  const lam = Math.min(nPasos, Math.max(1, Math.round(num(q.get('lam'), def.lam) * nPasos))) / nPasos
+  const b = num(q.get('b'), def.b)
   const c = num(q.get('c'), def.pushoverComp)
   const comp: 0 | 1 | 2 = c === 0 ? 0 : c === 2 && ngdl === 3 ? 2 : 1
   return {
@@ -46,6 +66,14 @@ export function leerURL(def: EstadoURL): EstadoURL {
     escala: pos(num(q.get('esc'), def.escala), def.escala),
     u4,
     limitarFy: q.get('lim') !== null ? q.get('lim') === '1' : def.limitarFy,
+    b: b >= 0 && b <= 1 ? b : def.b,
+    Fref: par('F', def.Fref),
+    tol: pos(num(q.get('tol'), def.tol), def.tol),
+    nPasos,
+    metodo,
+    maxIt: entero(num(q.get('it'), def.maxIt), 1, 20000),
+    lam,
+    rango: par('rg', def.rango, true),
     pushoverOn: q.get('po') !== null ? q.get('po') === '1' : def.pushoverOn,
     pushoverComp: comp,
     eleSel: Math.min(2, Math.max(0, Math.round(num(q.get('e'), def.eleSel)))),
@@ -68,6 +96,14 @@ export function escribirURL(s: EstadoURL) {
     esc: r(s.escala),
     u: s.u4.map((v) => r(v, 7)).join(','),
     lim: s.limitarFy ? '1' : '0',
+    b: r(s.b),
+    F: s.Fref.map((v) => r(v)).join(','),
+    tol: String(s.tol),
+    np: String(s.nPasos),
+    m: s.metodo === 'inicial' ? 'i' : 't',
+    it: String(s.maxIt),
+    lam: r(s.lam),
+    rg: s.rango.map((v) => r(v)).join(','),
     po: s.pushoverOn ? '1' : '0',
     c: String(s.pushoverComp),
     e: String(s.eleSel),

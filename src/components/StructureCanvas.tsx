@@ -173,7 +173,7 @@ export function StructureCanvas() {
   }
 
   // ------------------------------------------------------------ teclado
-  // flechas: ux/uy ± 0.01 cm (Shift 0.001) · [ ]: θ ± 0.001 rad (Shift 0.0001)
+  // flechas: ux/uy ± 0.01 cm (Shift 0.001) · [ ]: θ ± 0.001 rad (Shift 0.0001) · S: ir a ★
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     const st = useApp.getState()
     const fino = e.shiftKey
@@ -190,6 +190,8 @@ export function StructureCanvas() {
       st.setU4Comp(c, +(st.u4[c] + d).toFixed(6))
     } else if (st.params.ngdl === 3 && (e.key === '[' || e.key === ']')) {
       st.setU4Comp(2, +(st.u4[2] + (e.key === ']' ? dt : -dt)).toFixed(7))
+    } else if (e.key === 's' || e.key === 'S') {
+      if (!st.irASolucion()) return
     } else {
       return
     }

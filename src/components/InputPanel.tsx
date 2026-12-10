@@ -19,6 +19,8 @@ export function InputPanel() {
       escala: st.escala,
       u4: st.u4,
       limitarFy: st.limitarFy,
+      b: st.b,
+      setB: st.setB,
       setParam: st.setParam,
       setNgdl: st.setNgdl,
       setEscala: st.setEscala,
@@ -89,13 +91,23 @@ export function InputPanel() {
               />
             ))}
           </div>
-          <div className="border-t border-slate-100 pt-1">
+          <div className="flex flex-col gap-2 border-t border-slate-100 pt-1">
             <Toggle
-              label="Limitar N a fy·A"
-              hint="|N| ≤ fy·A por barra (carga monótona)"
+              label="Backbone bilineal"
+              hint="N = k·ub hasta fy·A, luego pendiente b·k (monótona)"
               checked={s.limitarFy}
               onChange={s.setLimitarFy}
             />
+            {s.limitarFy && (
+              <NumberField
+                key={`b-${s.b}`}
+                label="Endurecimiento b"
+                unit="0 – 1"
+                min={0}
+                value={s.b}
+                onCommit={(v) => s.setB(Math.min(1, v))}
+              />
+            )}
           </div>
         </div>
       </Card>

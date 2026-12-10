@@ -1,5 +1,6 @@
 import { Header } from './components/Header.tsx'
 import { InputPanel } from './components/InputPanel.tsx'
+import { NewtonPanel } from './components/NewtonPanel.tsx'
 import { PushoverPanel } from './components/PushoverPanel.tsx'
 import { StatePanel } from './components/StatePanel.tsx'
 import { StructurePanel } from './components/StructurePanel.tsx'
@@ -28,6 +29,7 @@ export default function App() {
         {/* centro: el plot llena la altura disponible (sin barra de desplazamiento) */}
         <div className="flex flex-col gap-3 lg:min-h-0">
           <StructurePanel />
+          <NewtonPanel />
         </div>
 
         <aside className="lg:min-h-0 lg:overflow-y-auto lg:pr-1">
