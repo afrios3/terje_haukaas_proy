@@ -58,8 +58,8 @@ export function NewtonPanel() {
         </MiniButton>
       }
     >
-      <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-6">
+      <div className="@container flex flex-col gap-3">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-2 @2xl:grid-cols-6">
           <NumberField
             key={`fx-${s.Fref[0]}`}
             stacked
@@ -116,8 +116,8 @@ export function NewtonPanel() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 items-end gap-x-3 gap-y-2 sm:grid-cols-6">
-          <div className="col-span-3 sm:col-span-2">
+        <div className="grid grid-cols-3 items-end gap-x-3 gap-y-2 @2xl:grid-cols-6">
+          <div className="col-span-3 @2xl:col-span-2">
             <Toggle
               label="Campo ‖R(ux, uy)‖"
               hint="log10 alrededor de ★ · iteraciones · snap"

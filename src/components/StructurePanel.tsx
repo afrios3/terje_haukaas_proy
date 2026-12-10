@@ -25,7 +25,7 @@ export function StructurePanel() {
 
   return (
     <Card
-      className="flex flex-col lg:min-h-0 lg:flex-1"
+      className="flex flex-col lg:min-h-[32rem] lg:flex-1"
       title="Estructura"
       right={
         <div className="flex gap-1.5">

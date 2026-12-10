@@ -26,8 +26,9 @@ export default function App() {
           <PanelIzquierdo />
         </aside>
 
-        {/* centro: el plot llena la altura disponible (sin barra de desplazamiento) */}
-        <div className="flex flex-col gap-3 lg:min-h-0">
+        {/* centro: el plot llena la altura disponible; si la ventana es baja, la columna
+            se desplaza en vez de encoger el plot por debajo de su contenido (sin superposición) */}
+        <div className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <StructurePanel />
           <NewtonPanel />
         </div>
