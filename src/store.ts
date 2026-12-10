@@ -37,6 +37,7 @@ interface AppState {
   maxIt: number
   lam: number // λ seleccionado (múltiplo de 1/nPasos)
   rango: [number, number] // semiancho del campo ‖R‖ en ux, uy [cm]
+  campoOn: boolean // capa del campo ‖R‖ en el plot (2 GDL)
   pushoverOn: boolean
   pushoverComp: 0 | 1 | 2 // 0 ux, 1 uy, 2 θ
   eleSel: number // 0..2
@@ -61,6 +62,7 @@ interface AppState {
   setMaxIt: (n: number) => void
   setLam: (lam: number) => void
   setRango: (k: 0 | 1, valor: number) => void
+  setCampoOn: (on: boolean) => void
   /** lleva u₄ a la solución ★ del λ seleccionado (si existe) */
   irASolucion: () => boolean
   setPushoverOn: (on: boolean) => void
@@ -85,6 +87,7 @@ const INICIAL = leerURL({
   maxIt: MAXIT_DEFECTO.tangente,
   lam: 1,
   rango: [4, 4],
+  campoOn: true,
   pushoverOn: true,
   pushoverComp: 1,
   eleSel: 0,
@@ -112,6 +115,17 @@ function calcularCamino(modelo: Modelo, s: EntradaCamino): PasoNR[] {
 /** paso del camino para el λ dado (undefined si el camino se detuvo antes) */
 export function pasoDeLam(camino: PasoNR[], lam: number): PasoNR | undefined {
   return camino.find((p) => Math.abs(p.lam - lam) < 1e-9)
+}
+
+/**
+ * centro del campo ‖R‖: la solución ★ del λ seleccionado; si no hay equilibrio,
+ * el último paso convergido (o el origen).
+ */
+export function centroCampo(camino: PasoNR[], lam: number): [number, number] {
+  const p = pasoDeLam(camino, lam)
+  if (p?.ok) return [p.u[0], p.u[1]]
+  const ult = camino.filter((q) => q.ok && q.lam <= lam).at(-1)
+  return ult ? [ult.u[0], ult.u[1]] : [0, 0]
 }
 
 /** redondea λ a la grilla i/n, i = 1..n */
@@ -224,6 +238,8 @@ export const useApp = create<AppState>()((set, get) => {
       rango[k] = valor
       set({ rango })
     },
+
+    setCampoOn: (campoOn) => set({ campoOn }),
 
     irASolucion: () => {
       const { camino, lam } = get()

@@ -27,6 +27,9 @@ pushover.
 - **Panel Newton-Raphson**: F_ref, TOL, n pasos (λ = i/n), máx. iteraciones, K_t o K₀,
   selector de λ y botón **Ir a ★** (tecla **S**) que lleva u₄ a la solución del paso.
   Todo queda en el enlace (URL).
+- **Campo ‖R(ux, uy)‖** sobre el plot (log10, piso 1e-3·máx): caja ±Δux, ±Δuy alrededor de ★,
+  iteraciones de Newton del paso λ, flecha del residual R, arrastre limitado a la caja y
+  ajuste a ★ al soltar a menos de 12 px. Sin equilibrio → aviso con el mínimo de ‖R‖.
 - **Exportar**: CSV (estados, pushover), SVG/PNG (plot y diagramas).
 - **Enlace compartible**: el estado completo queda en la URL (`Copiar enlace`).
 

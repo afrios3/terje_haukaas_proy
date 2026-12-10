@@ -1,6 +1,8 @@
 // Plot interactivo (SVG): geometría original, deformada, fuerzas y arrastre del nudo 4.
 //  - Arrastrar el nudo 4 (●) impone u4 = (posición − original) / escala.
 //  - Rueda del ratón sobre el plot: giro θ4 (solo 3 GDL). Shift = paso fino.
+//  - Campo ‖R‖ (2 GDL): el arrastre queda dentro de la caja y, al soltar a menos de
+//    SNAP_PX píxeles de la solución ★, u4 salta a ella.
 // Coordenadas: el modelo usa y hacia arriba; en SVG y crece hacia abajo → svgY = −y.
 
 import { useEffect, useMemo, useRef } from 'react'
@@ -8,10 +10,13 @@ import type { KeyboardEvent, PointerEvent as RPointerEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { curvaDeformada } from '../engine/index.ts'
 import type { Modelo } from '../engine/index.ts'
+import { GRADIENTE_VIRIDIS } from '../lib/colormap.ts'
 import { fmt } from '../lib/format.ts'
-import { useApp } from '../store.ts'
+import { centroCampo, pasoDeLam, useApp } from '../store.ts'
+import { CampoSVG, useImagenCampo, useInfoCampo } from './CampoCapa.tsx'
 
 type P = [number, number]
+const SNAP_PX = 12
 
 const COLOR = {
   traccion: '#dc2626',
@@ -20,6 +25,7 @@ const COLOR = {
   fuerza: '#16a34a',
   nudo: '#f97316',
   navy: '#071b2b',
+  residual: '#7c3aed',
 }
 
 const toSvg = ([x, y]: P): P => [x, -y]
@@ -33,19 +39,29 @@ function pasoBonito(rango: number, n = 6): number {
   return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p10
 }
 
-/** caja de visualización fija (depende solo de la geometría, no de u4) */
-function useVista(modelo: Modelo) {
+/**
+ * caja de visualización (depende de la geometría, no de u4);
+ * con el campo activo se amplía para contener su caja.
+ */
+function useVista(modelo: Modelo, caja: [number, number, number, number] | null) {
   return useMemo(() => {
     const xs = modelo.nodos.map((n) => n.coord[0])
     const ys = modelo.nodos.map((n) => n.coord[1])
     const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1)
     const m = 0.32 * span
-    const x0 = Math.min(...xs) - m
-    const x1 = Math.max(...xs) + m
-    const y0 = Math.min(...ys) - m
-    const y1 = Math.max(...ys) + m
+    let x0 = Math.min(...xs) - m
+    let x1 = Math.max(...xs) + m
+    let y0 = Math.min(...ys) - m
+    let y1 = Math.max(...ys) + m
+    if (caja) {
+      const mc = 0.05 * span
+      x0 = Math.min(x0, caja[0] - mc)
+      x1 = Math.max(x1, caja[1] + mc)
+      y0 = Math.min(y0, caja[2] - mc)
+      y1 = Math.max(y1, caja[3] + mc)
+    }
     return { x0, x1, y0, y1, span, k: span / 100, paso: pasoBonito(Math.max(x1 - x0, y1 - y0)) }
-  }, [modelo])
+  }, [modelo, caja])
 }
 
 function Flecha({ p, d, color, k }: { p: P; d: P; color: string; k: number }) {
@@ -102,9 +118,14 @@ export function StructureCanvas() {
       escala: st.escala,
       ngdl: st.params.ngdl,
       setU4: st.setU4,
+      lam: st.lam,
+      Fref: st.Fref,
+      tol: st.tol,
     })),
   )
-  const v = useVista(s.modelo)
+  const info = useInfoCampo()
+  const imagen = useImagenCampo(info)
+  const v = useVista(s.modelo, info.activo ? info.caja : null)
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<{ modo: 'nudo' | 'giro' | null; raf: number; pend: P | null }>({
     modo: null,
@@ -146,6 +167,13 @@ export function StructureCanvas() {
     } else {
       u[0] = +((a.pend[0] - nodo.coord[0]) / st.escala).toFixed(5)
       u[1] = +((a.pend[1] - nodo.coord[1]) / st.escala).toFixed(5)
+      if (st.campoOn && st.params.ngdl === 2) {
+        // dentro de la caja del campo
+        const c = centroCampo(st.camino, st.lam)
+        for (const j of [0, 1]) {
+          u[j] = Math.min(c[j] + st.rango[j], Math.max(c[j] - st.rango[j], u[j]))
+        }
+      }
     }
     a.pend = null
     st.setU4(u)
@@ -166,10 +194,30 @@ export function StructureCanvas() {
     if (!a.raf) a.raf = requestAnimationFrame(aplicar) // máx. 1 actualización por cuadro
   }
   const onUp = (e: RPointerEvent<SVGSVGElement>) => {
-    arrastre.current.modo = null
+    const a = arrastre.current
+    if (a.modo === 'nudo') {
+      if (a.raf) {
+        cancelAnimationFrame(a.raf)
+        aplicar() // último movimiento pendiente antes del snap
+      }
+      snap()
+    }
+    a.modo = null
     if (svgRef.current?.hasPointerCapture(e.pointerId)) {
       svgRef.current.releasePointerCapture(e.pointerId)
     }
+  }
+
+  /** si el nudo quedó a menos de SNAP_PX píxeles de ★, salta a la solución */
+  const snap = () => {
+    const st = useApp.getState()
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!ctm || !st.campoOn || st.params.ngdl !== 2) return
+    const p = pasoDeLam(st.camino, st.lam)
+    if (!p?.ok) return
+    const px = Math.hypot(ctm.a, ctm.b) // píxeles por unidad del modelo
+    const d = st.escala * Math.hypot(st.u4[0] - p.u[0], st.u4[1] - p.u[1]) * px
+    if (d < SNAP_PX) st.irASolucion()
   }
 
   // ------------------------------------------------------------ teclado
@@ -226,6 +274,14 @@ export function StructureCanvas() {
   const largoF = 0.12 * (x1 - x0)
   const dF: P = normaF > 1e-9 ? [(largoF * Ff[0]) / normaF, (largoF * Ff[1]) / normaF] : [0, 0]
 
+  // residual R = λ·F_ref − F̃(u) (largo relativo a ‖λ·F_ref‖, mínimo 15 %)
+  const R: P = [s.lam * s.Fref[0] - Ff[0], s.lam * s.Fref[1] - Ff[1]]
+  const normaR = Math.hypot(R[0], R[1])
+  const normaLF = s.lam * Math.hypot(s.Fref[0], s.Fref[1])
+  const largoR = largoF * Math.min(1, Math.max(0.15, normaLF > 0 ? normaR / normaLF : 1))
+  const dR: P = normaR > s.tol ? [(largoR * R[0]) / normaR, (largoR * R[1]) / normaR] : [0, 0]
+  const enEquilibrio = info.activo && info.paso?.ok && normaR < Math.max(s.tol, 1e-9) * 10
+
   return (
     <div className="relative flex min-h-[320px] flex-1 flex-col">
       <svg
@@ -261,6 +317,11 @@ export function StructureCanvas() {
             </text>
           ))}
         </g>
+
+        {/* campo ‖R‖ (debajo de la estructura) */}
+        {info.activo && imagen && (
+          <CampoSVG info={info} imagen={imagen} coord4={n4.coord as P} escala={s.escala} k={k} />
+        )}
 
         {/* geometría original */}
         {s.modelo.elementos.map((e) => (
@@ -335,6 +396,7 @@ export function StructureCanvas() {
 
         {/* fuerza resistente en nudo 4 */}
         <Flecha p={pos4} d={dF} color={COLOR.fuerza} k={k} />
+        {info.activo && <Flecha p={pos4} d={dR} color={COLOR.residual} k={k} />}
 
         {/* nudo 4 arrastrable */}
         <circle
@@ -405,10 +467,38 @@ export function StructureCanvas() {
         <span><b style={{ color: COLOR.traccion }}>━</b> tracción</span>
         <span><b style={{ color: COLOR.compresion }}>━</b> compresión</span>
         <span><b style={{ color: COLOR.fuerza }}>➜</b> F resistente</span>
+        {info.activo && (
+          <span><b style={{ color: COLOR.residual }}>➜</b> R = λF − F̃ · <span className="font-mono">{normaR.toExponential(2)}</span> T</span>
+        )}
         <span className="text-slate-400">escala {s.escala}×</span>
       </div>
+
+      {/* barra de colores del campo y estado del equilibrio */}
+      {info.activo && imagen && (
+        <div className="pointer-events-none absolute bottom-7 left-2 flex flex-col gap-1 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-slate-600 shadow-sm">
+          <span>
+            ‖R(u)‖ [T] · λ = {s.lam.toFixed(3)} · log
+          </span>
+          <div className="h-2 w-40 rounded-sm" style={{ background: GRADIENTE_VIRIDIS }} />
+          <div className="flex w-40 justify-between font-mono text-[10px] text-slate-500">
+            <span>≤{imagen.piso.toExponential(0)}</span>
+            <span>{imagen.zMax.toExponential(1)}</span>
+          </div>
+          {info.paso?.ok ? (
+            <span>
+              <b className="text-yellow-500">★</b>{' '}
+              {enEquilibrio ? 'u₄ en equilibrio' : 'solución · suelte cerca para ajustar (S)'}
+            </span>
+          ) : (
+            <span className="text-amber-700">
+              Sin equilibrio para λ = {s.lam.toFixed(3)} · mín ‖R‖ ≈ {imagen.zMin.toExponential(2)} T
+            </span>
+          )}
+        </div>
+      )}
       <p className="mt-1 shrink-0 text-center text-xs text-slate-400">
         Arrastre el nudo 4 (●) · Flechas del teclado: u₄ ±0.01 cm
+        {info.activo ? ' · S: ir a ★' : ''}
         {s.ngdl === 3 ? ' · θ₄: manija morada, rueda o [ ]' : ''} · Shift = paso fino
       </p>
     </div>

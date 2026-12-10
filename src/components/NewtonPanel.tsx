@@ -3,7 +3,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { fmt } from '../lib/format.ts'
 import { pasoDeLam, useApp } from '../store.ts'
-import { Card, MiniButton, NumberField, Segmented } from './ui.tsx'
+import { Card, MiniButton, NumberField, Segmented, Toggle } from './ui.tsx'
 
 export function NewtonPanel() {
   const s = useApp(
@@ -16,6 +16,10 @@ export function NewtonPanel() {
       maxIt: st.maxIt,
       lam: st.lam,
       camino: st.camino,
+      campoOn: st.campoOn,
+      rango: st.rango,
+      setCampoOn: st.setCampoOn,
+      setRango: st.setRango,
       setFref: st.setFref,
       setTol: st.setTol,
       setNPasos: st.setNPasos,
@@ -110,6 +114,35 @@ export function NewtonPanel() {
               onChange={s.setMetodo}
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-3 items-end gap-x-3 gap-y-2 sm:grid-cols-6">
+          <div className="col-span-3 sm:col-span-2">
+            <Toggle
+              label="Campo ‖R(ux, uy)‖"
+              hint="log10 alrededor de ★ · iteraciones · snap"
+              checked={s.campoOn}
+              onChange={s.setCampoOn}
+            />
+          </div>
+          <NumberField
+            key={`rx-${s.rango[0]}`}
+            stacked
+            label="± Δux"
+            unit="cm"
+            min={1e-9}
+            value={s.rango[0]}
+            onCommit={(v) => s.setRango(0, v)}
+          />
+          <NumberField
+            key={`ry-${s.rango[1]}`}
+            stacked
+            label="± Δuy"
+            unit="cm"
+            min={1e-9}
+            value={s.rango[1]}
+            onCommit={(v) => s.setRango(1, v)}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

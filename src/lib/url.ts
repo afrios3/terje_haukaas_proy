@@ -1,5 +1,5 @@
 // Estado en la URL: #/?A=25&E=2038.9&I=1000&fy=3.5&g=2&x4=150&y4=-300&esc=20&u=0.3,-1&lim=1&b=0.02
-//   &F=20,-240&tol=1e-6&np=20&m=t&it=50&lam=1&rg=4,4&po=1&c=1&e=0&v=t
+//   &F=20,-240&tol=1e-6&np=20&m=t&it=50&lam=1&rg=4,4&cr=1&po=1&c=1&e=0&v=t
 // Copiando el enlace, otra persona abre exactamente el mismo estado.
 
 import type { MetodoNR, ModelParams, NGdl } from '../engine/index.ts'
@@ -17,6 +17,7 @@ export interface EstadoURL {
   maxIt: number
   lam: number
   rango: [number, number]
+  campoOn: boolean
   pushoverOn: boolean
   pushoverComp: 0 | 1 | 2
   eleSel: number
@@ -74,6 +75,7 @@ export function leerURL(def: EstadoURL): EstadoURL {
     maxIt: entero(num(q.get('it'), def.maxIt), 1, 20000),
     lam,
     rango: par('rg', def.rango, true),
+    campoOn: q.get('cr') !== null ? q.get('cr') === '1' : def.campoOn,
     pushoverOn: q.get('po') !== null ? q.get('po') === '1' : def.pushoverOn,
     pushoverComp: comp,
     eleSel: Math.min(2, Math.max(0, Math.round(num(q.get('e'), def.eleSel)))),
@@ -104,6 +106,7 @@ export function escribirURL(s: EstadoURL) {
     it: String(s.maxIt),
     lam: r(s.lam),
     rg: s.rango.map((v) => r(v)).join(','),
+    cr: s.campoOn ? '1' : '0',
     po: s.pushoverOn ? '1' : '0',
     c: String(s.pushoverComp),
     e: String(s.eleSel),
