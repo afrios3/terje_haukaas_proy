@@ -1,15 +1,19 @@
 // Componentes básicos de interfaz (estilo: tarjetas blancas, azul marino, Inter).
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { Ayuda } from './Ayuda.tsx'
 
 export function Card({
   title,
   right,
+  ayuda,
   children,
   className = '',
 }: {
   title?: ReactNode
   right?: ReactNode
+  /** contenido de la ventana de ayuda "?" junto al título */
+  ayuda?: ReactNode
   children: ReactNode
   className?: string
 }) {
@@ -19,7 +23,10 @@ export function Card({
     >
       {(title || right) && (
         <header className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold tracking-wide text-navy uppercase">{title}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold tracking-wide text-navy uppercase">{title}</h2>
+            {ayuda && <Ayuda titulo={title}>{ayuda}</Ayuda>}
+          </div>
           {right}
         </header>
       )}

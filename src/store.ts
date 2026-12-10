@@ -45,6 +45,8 @@ interface AppState {
   vista: Vista
   panelIzq: PanelIzq
   datosAbiertos: boolean
+  bienvenida: boolean // ventana de bienvenida visible
+  nudoTocado: boolean // el usuario ya movió el nudo 4 (oculta la pista "arrástreme")
 
   modelo: Modelo
   estado: Estado
@@ -74,6 +76,8 @@ interface AppState {
   setVista: (v: Vista) => void
   setPanelIzq: (p: PanelIzq) => void
   setDatosAbiertos: (on: boolean) => void
+  setBienvenida: (on: boolean) => void
+  marcarNudoTocado: () => void
 }
 
 const ceros = (ngdl: NGdl) => new Array<number>(ngdl).fill(0)
@@ -140,6 +144,17 @@ export function lamEnGrilla(lam: number, n: number): number {
   return Math.min(n, Math.max(1, Math.round(lam * n))) / n
 }
 
+const CLAVE_BIENVENIDA = 'thp-bienvenida-vista'
+
+/** la bienvenida se muestra solo la primera vez (localStorage, puede no estar disponible) */
+function bienvenidaPendiente(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(CLAVE_BIENVENIDA) !== '1'
+  } catch {
+    return true
+  }
+}
+
 export const useApp = create<AppState>()((set, get) => {
   const modelo0 = construirModelo(INICIAL.params)
 
@@ -163,6 +178,8 @@ export const useApp = create<AppState>()((set, get) => {
     modelo: modelo0,
     estado: calcularEstados(modelo0, INICIAL.u4, INICIAL.limitarFy, INICIAL.b),
     camino: calcularCamino(modelo0, INICIAL),
+    bienvenida: bienvenidaPendiente(),
+    nudoTocado: false,
 
     setParam: (clave, valor) => {
       if (!Number.isFinite(valor) || get().params[clave] === valor) return
@@ -262,6 +279,19 @@ export const useApp = create<AppState>()((set, get) => {
     setVista: (vista) => set({ vista }),
     setPanelIzq: (panelIzq) => set({ panelIzq }),
     setDatosAbiertos: (datosAbiertos) => set({ datosAbiertos }),
+    setBienvenida: (bienvenida) => {
+      if (!bienvenida) {
+        try {
+          window.localStorage.setItem(CLAVE_BIENVENIDA, '1')
+        } catch {
+          // sin almacenamiento: se volverá a mostrar en la próxima visita
+        }
+      }
+      set({ bienvenida })
+    },
+    marcarNudoTocado: () => {
+      if (!get().nudoTocado) set({ nudoTocado: true })
+    },
   }
 })
 

@@ -1,3 +1,4 @@
+import { Bienvenida } from './components/Bienvenida.tsx'
 import { Header } from './components/Header.tsx'
 import { InputPanel } from './components/InputPanel.tsx'
 import { NewtonPanel } from './components/NewtonPanel.tsx'
@@ -17,6 +18,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col lg:h-screen">
       <Header />
+      <Bienvenida />
       {/* en pantallas grandes la app ocupa la ventana y cada columna se desplaza por separado */}
       <main
         className={`mx-auto grid w-full max-w-[1900px] flex-1 gap-3 p-3 lg:min-h-0 ${columnas}`}

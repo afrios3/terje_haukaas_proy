@@ -122,6 +122,7 @@ export function StructureCanvas() {
       lam: st.lam,
       Fref: st.Fref,
       tol: st.tol,
+      nudoTocado: st.nudoTocado,
     })),
   )
   const info = useInfoCampo()
@@ -186,6 +187,7 @@ export function StructureCanvas() {
     e.stopPropagation()
     svgRef.current?.focus({ preventScroll: true }) // habilita el teclado
     svgRef.current?.setPointerCapture(e.pointerId)
+    useApp.getState().marcarNudoTocado()
     arrastre.current.modo = e.currentTarget.dataset.modo === 'giro' ? 'giro' : 'nudo'
   }
   const onMove = (e: RPointerEvent<SVGSVGElement>) => {
@@ -235,6 +237,7 @@ export function StructureCanvas() {
       ArrowUp: [1, du],
     }
     if (mov[e.key]) {
+      st.marcarNudoTocado()
       const [c, d] = mov[e.key]
       st.setU4Comp(c, +(st.u4[c] + d).toFixed(6))
     } else if (st.params.ngdl === 3 && (e.key === '[' || e.key === ']')) {
@@ -398,6 +401,29 @@ export function StructureCanvas() {
         {/* fuerza resistente en nudo 4 */}
         <Flecha p={pos4} d={dF} color={COLOR.fuerza} k={k} />
         {info.activo && <Flecha p={pos4} d={dR} color={COLOR.residual} k={k} />}
+
+        {/* pista: pulso alrededor del nudo 4 hasta que el usuario lo mueve */}
+        {!s.nudoTocado && (
+          <g pointerEvents="none">
+            <circle cx={pos4[0]} cy={-pos4[1]} r={3.2 * k} fill="none" stroke={COLOR.nudo} strokeWidth={2} vectorEffect="non-scaling-stroke">
+              <animate attributeName="r" values={`${3.2 * k};${9 * k}`} dur="1.4s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.9;0" dur="1.4s" repeatCount="indefinite" />
+            </circle>
+            <text
+              x={pos4[0] - 6 * k}
+              y={-pos4[1] + 1.2 * k}
+              fontSize={fs * 1.2}
+              fontWeight={600}
+              textAnchor="end"
+              fill="#c2410c"
+              stroke="white"
+              strokeWidth={0.8 * k}
+              paintOrder="stroke"
+            >
+              arrástreme →
+            </text>
+          </g>
+        )}
 
         {/* nudo 4 arrastrable */}
         <circle

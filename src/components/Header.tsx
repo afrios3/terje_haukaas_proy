@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { useApp } from '../store.ts'
 import { MiniButton } from './ui.tsx'
 
 const ENLACES: { href: string; texto: string; titulo: string; icono: ReactNode }[] = [
@@ -46,6 +47,7 @@ function Enlace({ href, texto, titulo, icono }: (typeof ENLACES)[number]) {
 
 export function Header() {
   const [copiado, setCopiado] = useState(false)
+  const abrirBienvenida = useApp((s) => s.setBienvenida)
 
   const copiarEnlace = async () => {
     try {
@@ -82,6 +84,17 @@ export function Header() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => abrirBienvenida(true)}
+            title="Qué es y cómo se usa"
+            className="flex items-center gap-1.5 rounded-md bg-navy px-2.5 py-1 text-xs font-medium text-white outline-none hover:bg-navy/90 focus-visible:ring-2 focus-visible:ring-blue-300"
+          >
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-white/70 text-[10px]">
+              ?
+            </span>
+            Ayuda
+          </button>
           {ENLACES.map((e) => (
             <Enlace key={e.href} {...e} />
           ))}

@@ -8,6 +8,7 @@ import { DofDiagrams } from './DofDiagrams.tsx'
 import { NewtonPasos } from './NewtonPasos.tsx'
 import { componerSVG, csv, descargar, descargarPNG, descargarSVG } from '../lib/exportar.ts'
 import { Card, MiniButton, Segmented } from './ui.tsx'
+import { AyudaEstados } from './TextosAyuda.tsx'
 
 function etiquetas(ngdl: NGdl) {
   return ngdl === 2
@@ -151,6 +152,7 @@ export function StatePanel() {
   return (
     <Card
       title="Estados"
+      ayuda={<AyudaEstados />}
       right={
         <div className="flex gap-1.5">
           <MiniButton onClick={exportarCSV} title="Valores de los 5 estados (CSV)">

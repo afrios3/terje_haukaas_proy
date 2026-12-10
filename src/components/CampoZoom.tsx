@@ -12,6 +12,7 @@ import { fmt } from '../lib/format.ts'
 import { useImagen } from '../lib/useCampo.ts'
 import { centroCampo, pasoDeLam, useApp } from '../store.ts'
 import { Card, MiniButton, Segmented } from './ui.tsx'
+import { AyudaCampo } from './TextosAyuda.tsx'
 
 type P = [number, number]
 const N_ZOOM = 81
@@ -100,6 +101,7 @@ export function CampoZoom({ tabs }: { tabs?: ReactNode }) {
   return (
     <Card
       title="Campo ‖R‖ · detalle"
+      ayuda={<AyudaCampo />}
       right={
         activo && paso?.ok ? (
           <MiniButton onClick={s.irASolucion} title="u₄ = solución ★ (tecla S en el plot)">

@@ -9,6 +9,7 @@ import { useApp } from '../store.ts'
 import { PushoverChart } from './PushoverChart.tsx'
 import { csv, descargar } from '../lib/exportar.ts'
 import { Card, MiniButton, Segmented, Toggle } from './ui.tsx'
+import { AyudaPushover } from './TextosAyuda.tsx'
 
 const ETIQUETA_U = ['ux₄ [cm]', 'uy₄ [cm]', 'θ₄ [rad]']
 const ETIQUETA_F = ['Fx [T]', 'Fy [T]', 'M [T·cm]']
@@ -44,6 +45,7 @@ export function PushoverPanel({ tabs }: { tabs?: ReactNode }) {
   return (
     <Card
       title="Pushover"
+      ayuda={<AyudaPushover />}
       right={
         curva ? (
           <MiniButton

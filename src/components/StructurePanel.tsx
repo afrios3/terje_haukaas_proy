@@ -5,6 +5,7 @@ import { useApp } from '../store.ts'
 import { StructureCanvas } from './StructureCanvas.tsx'
 import { descargarPNG, descargarSVG, svgDeElemento } from '../lib/exportar.ts'
 import { Card, MiniButton } from './ui.tsx'
+import { AyudaEstructura } from './TextosAyuda.tsx'
 
 export function StructurePanel() {
   const { estado, u4 } = useApp(useShallow((s) => ({ estado: s.estado, u4: s.u4 })))
@@ -27,6 +28,7 @@ export function StructurePanel() {
     <Card
       className="flex flex-col lg:min-h-[32rem] lg:flex-1"
       title="Estructura"
+      ayuda={<AyudaEstructura />}
       right={
         <div className="flex gap-1.5">
           <MiniButton onClick={() => exportar('svg')} title="Descargar plot como SVG">

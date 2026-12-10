@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { fmt } from '../lib/format.ts'
 import { pasoDeLam, useApp } from '../store.ts'
 import { Card, MiniButton, NumberField, Segmented, Toggle } from './ui.tsx'
+import { AyudaNewton } from './TextosAyuda.tsx'
 
 export function NewtonPanel() {
   const s = useApp(
@@ -32,7 +33,7 @@ export function NewtonPanel() {
 
   if (s.ngdl !== 2) {
     return (
-      <Card title="Newton-Raphson · control de cargas" className="shrink-0">
+      <Card title="Newton-Raphson · control de cargas" className="shrink-0" ayuda={<AyudaNewton />}>
         <p className="text-sm text-slate-500">
           El análisis no lineal (residual, Newton-Raphson y campo ‖R‖) está disponible en 2 GDL.
         </p>
@@ -48,6 +49,7 @@ export function NewtonPanel() {
   return (
     <Card
       title="Newton-Raphson · control de cargas"
+      ayuda={<AyudaNewton />}
       className="shrink-0"
       right={
         <MiniButton

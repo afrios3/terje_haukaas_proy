@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { ParamNumerico } from '../store.ts'
 import { useApp } from '../store.ts'
 import { Card, MiniButton, NumberField, Segmented, Toggle } from './ui.tsx'
+import { AyudaDatos, AyudaDesplazamiento } from './TextosAyuda.tsx'
 
 const CAMPOS: { clave: ParamNumerico; label: string; unit: string; min?: number }[] = [
   { clave: 'A', label: 'A', unit: 'cm²', min: 1e-9 },
@@ -39,6 +40,7 @@ export function InputPanel() {
     <div className="flex flex-col gap-3">
       <Card
         title="Datos"
+        ayuda={<AyudaDatos />}
         right={
           <MiniButton
             onClick={() => s.setAbierto(!s.abierto)}
@@ -92,6 +94,7 @@ export function InputPanel() {
 
       <Card
         title="Desplazamiento u₄"
+        ayuda={<AyudaDesplazamiento />}
         right={
           <MiniButton onClick={s.resetU4} title="u₄ = 0">
             Reiniciar
