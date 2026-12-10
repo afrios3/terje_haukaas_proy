@@ -5,6 +5,7 @@ import { colorSigno, fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
 import { BackbonesView } from './BackbonesView.tsx'
 import { DofDiagrams } from './DofDiagrams.tsx'
+import { NewtonPasos } from './NewtonPasos.tsx'
 import { componerSVG, csv, descargar, descargarPNG, descargarSVG } from '../lib/exportar.ts'
 import { Card, MiniButton, Segmented } from './ui.tsx'
 
@@ -179,6 +180,7 @@ export function StatePanel() {
             { value: 'tabla' as const, label: 'Tabla' },
             { value: 'diagramas' as const, label: 'Diagramas' },
             { value: 'backbones' as const, label: 'Backbones' },
+            { value: 'newton' as const, label: 'Newton' },
           ]}
           value={s.vista}
           onChange={s.setVista}
@@ -187,6 +189,7 @@ export function StatePanel() {
       {s.vista === 'tabla' && <Tabla estado={s.estado} k={s.eleSel} />}
       {s.vista === 'diagramas' && <DofDiagrams modelo={s.modelo} estado={s.estado} k={s.eleSel} />}
       {s.vista === 'backbones' && <BackbonesView />}
+      {s.vista === 'newton' && <NewtonPasos />}
     </Card>
   )
 }

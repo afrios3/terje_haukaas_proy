@@ -1,5 +1,5 @@
 // Estado en la URL: #/?A=25&E=2038.9&I=1000&fy=3.5&g=2&x4=150&y4=-300&esc=20&u=0.3,-1&lim=1&b=0.02
-//   &F=20,-240&tol=1e-6&np=20&m=t&it=50&lam=1&rg=4,4&cr=1&po=1&c=1&e=0&v=t&pi=p
+//   &F=20,-240&tol=1e-6&np=20&m=t&it=50&lam=1&rg=4,4&cr=1&po=1&c=1&e=0&v=t&pi=p&da=1
 // Copiando el enlace, otra persona abre exactamente el mismo estado.
 
 import type { MetodoNR, ModelParams, NGdl } from '../engine/index.ts'
@@ -21,8 +21,9 @@ export interface EstadoURL {
   pushoverOn: boolean
   pushoverComp: 0 | 1 | 2
   eleSel: number
-  vista: 'tabla' | 'diagramas' | 'backbones'
-  panelIzq: 'pushover' | 'newton'
+  vista: 'tabla' | 'diagramas' | 'backbones' | 'newton'
+  panelIzq: 'pushover' | 'campo'
+  datosAbiertos: boolean
 }
 
 const num = (v: string | null, def: number) => {
@@ -85,10 +86,13 @@ export function leerURL(def: EstadoURL): EstadoURL {
         ? 'diagramas'
         : q.get('v') === 'b'
           ? 'backbones'
-          : q.get('v') === 't'
-            ? 'tabla'
-            : def.vista,
-    panelIzq: q.get('pi') === 'n' ? 'newton' : q.get('pi') === 'p' ? 'pushover' : def.panelIzq,
+          : q.get('v') === 'n'
+            ? 'newton'
+            : q.get('v') === 't'
+              ? 'tabla'
+              : def.vista,
+    panelIzq: q.get('pi') === 'c' ? 'campo' : q.get('pi') === 'p' ? 'pushover' : def.panelIzq,
+    datosAbiertos: q.get('da') !== null ? q.get('da') === '1' : def.datosAbiertos,
   }
 }
 
@@ -119,8 +123,9 @@ export function escribirURL(s: EstadoURL) {
     po: s.pushoverOn ? '1' : '0',
     c: String(s.pushoverComp),
     e: String(s.eleSel),
-    v: s.vista === 'diagramas' ? 'd' : s.vista === 'backbones' ? 'b' : 't',
-    pi: s.panelIzq === 'newton' ? 'n' : 'p',
+    v: { tabla: 't', diagramas: 'd', backbones: 'b', newton: 'n' }[s.vista],
+    pi: s.panelIzq === 'campo' ? 'c' : 'p',
+    da: s.datosAbiertos ? '1' : '0',
   })
   const nueva = `#/?${q.toString()}`
   if (window.location.hash !== nueva) window.history.replaceState(null, '', nueva)

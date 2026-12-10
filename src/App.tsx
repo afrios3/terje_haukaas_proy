@@ -11,8 +11,8 @@ export default function App() {
   // con "Diagramas" la columna derecha se ensancha para que los 5 esquemas entren en una vista
   const columnas =
     vista === 'diagramas'
-      ? 'lg:grid-cols-[290px_minmax(0,1fr)_400px] xl:grid-cols-[290px_minmax(0,1fr)_560px]'
-      : 'lg:grid-cols-[290px_minmax(0,1fr)_400px]'
+      ? 'lg:grid-cols-[300px_minmax(0,1fr)_400px] xl:grid-cols-[370px_minmax(0,1fr)_560px]'
+      : 'lg:grid-cols-[300px_minmax(0,1fr)_400px] xl:grid-cols-[370px_minmax(0,1fr)_400px]'
 
   return (
     <div className="flex min-h-screen flex-col lg:h-screen">

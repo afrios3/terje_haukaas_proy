@@ -1,11 +1,10 @@
-// Panel izquierdo, pestaña "Newton": convergencia ‖R‖ por iteración y tabla de pasos λ.
-import type { ReactNode } from 'react'
+// Panel derecho, vista "Newton": convergencia ‖R‖ por iteración y tabla de pasos λ.
 import { useShallow } from 'zustand/react/shallow'
 import type { PasoNR } from '../engine/index.ts'
 import { csv, descargar } from '../lib/exportar.ts'
 import { fmt } from '../lib/format.ts'
 import { useApp } from '../store.ts'
-import { Card, MiniButton } from './ui.tsx'
+import { MiniButton } from './ui.tsx'
 
 const W = 320
 const H = 200
@@ -102,7 +101,7 @@ function ConvergenciaChart({ camino, lam, tol }: { camino: PasoNR[]; lam: number
   )
 }
 
-export function NewtonDetalle({ tabs }: { tabs?: ReactNode }) {
+export function NewtonPasos() {
   const s = useApp(
     useShallow((st) => ({
       ngdl: st.params.ngdl,
@@ -131,66 +130,59 @@ export function NewtonDetalle({ tabs }: { tabs?: ReactNode }) {
       'text/csv',
     )
 
+  if (s.ngdl !== 2) return <p className="text-sm text-slate-500">Disponible en 2 GDL.</p>
+
   return (
-    <Card
-      title="Newton-Raphson"
-      right={
-        s.camino.length > 0 ? (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
+          {s.metodo === 'tangente'
+            ? 'K_t: convergencia cuadrática, pocas iteraciones por paso.'
+            : 'K₀ (NR modificado): convergencia lineal, muchas iteraciones.'}
+        </p>
+        {s.camino.length > 0 && (
           <MiniButton onClick={exportar} title="Camino de equilibrio (CSV)">
             CSV
           </MiniButton>
-        ) : undefined
-      }
-    >
-      {tabs}
-      {s.ngdl !== 2 ? (
-        <p className="text-sm text-slate-500">Disponible en 2 GDL.</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <ConvergenciaChart camino={s.camino} lam={s.lam} tol={s.tol} />
-          <p className="text-xs text-slate-500">
-            {s.metodo === 'tangente'
-              ? 'K_t: convergencia cuadrática, pocas iteraciones por paso.'
-              : 'K₀ (NR modificado): convergencia lineal, muchas iteraciones.'}{' '}
-            Clic en una fila para elegir λ.
-          </p>
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-100">
-            <table className="w-full font-mono text-xs">
-              <thead className="sticky top-0 bg-slate-50 text-slate-500">
-                <tr>
-                  <th className="px-1.5 py-1 text-left font-normal">λ</th>
-                  <th className="text-right font-normal">it</th>
-                  <th className="text-right font-normal">ux</th>
-                  <th className="text-right font-normal">uy</th>
-                  <th className="pr-1.5 text-right font-normal">‖R‖</th>
+        )}
+      </div>
+      <ConvergenciaChart camino={s.camino} lam={s.lam} tol={s.tol} />
+      <p className="text-xs text-slate-500">Clic en una fila para elegir λ.</p>
+      <div className="max-h-[28rem] overflow-y-auto rounded-lg border border-slate-100">
+        <table className="w-full font-mono text-xs">
+          <thead className="sticky top-0 bg-slate-50 text-slate-500">
+            <tr>
+              <th className="px-1.5 py-1 text-left font-normal">λ</th>
+              <th className="text-right font-normal">it</th>
+              <th className="text-right font-normal">ux</th>
+              <th className="text-right font-normal">uy</th>
+              <th className="pr-1.5 text-right font-normal">‖R‖</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.camino.map((p) => {
+              const sel = Math.abs(p.lam - s.lam) < 1e-9
+              return (
+                <tr
+                  key={p.lam}
+                  onClick={() => s.setLam(p.lam)}
+                  className={`cursor-pointer border-t border-slate-100 ${
+                    sel ? 'bg-violet-50 text-violet-800' : 'hover:bg-slate-50'
+                  } ${p.ok ? '' : 'text-amber-700'}`}
+                >
+                  <td className="px-1.5 py-0.5">{p.lam.toFixed(3)}</td>
+                  <td className="text-right">{p.iters.length - 1}</td>
+                  <td className="text-right">{fmt(p.u[0], 4)}</td>
+                  <td className="text-right">{fmt(p.u[1], 4)}</td>
+                  <td className="pr-1.5 text-right">
+                    {p.ok ? (p.normas.at(-1) ?? 0).toExponential(1) : p.motivo}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {s.camino.map((p) => {
-                  const sel = Math.abs(p.lam - s.lam) < 1e-9
-                  return (
-                    <tr
-                      key={p.lam}
-                      onClick={() => s.setLam(p.lam)}
-                      className={`cursor-pointer border-t border-slate-100 ${
-                        sel ? 'bg-violet-50 text-violet-800' : 'hover:bg-slate-50'
-                      } ${p.ok ? '' : 'text-amber-700'}`}
-                    >
-                      <td className="px-1.5 py-0.5">{p.lam.toFixed(3)}</td>
-                      <td className="text-right">{p.iters.length - 1}</td>
-                      <td className="text-right">{fmt(p.u[0], 4)}</td>
-                      <td className="text-right">{fmt(p.u[1], 4)}</td>
-                      <td className="pr-1.5 text-right">
-                        {p.ok ? (p.normas.at(-1) ?? 0).toExponential(1) : p.motivo}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </Card>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }

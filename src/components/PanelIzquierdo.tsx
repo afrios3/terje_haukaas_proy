@@ -1,7 +1,7 @@
-// Panel izquierdo inferior: pestañas Pushover | Newton.
+// Panel izquierdo inferior: pestañas Pushover | Campo ‖R‖ (zoom del campo del plot).
 import { useShallow } from 'zustand/react/shallow'
 import { useApp } from '../store.ts'
-import { NewtonDetalle } from './NewtonDetalle.tsx'
+import { CampoZoom } from './CampoZoom.tsx'
 import { PushoverPanel } from './PushoverPanel.tsx'
 import { Segmented } from './ui.tsx'
 
@@ -14,12 +14,12 @@ export function PanelIzquierdo() {
       <Segmented
         options={[
           { value: 'pushover' as const, label: 'Pushover' },
-          { value: 'newton' as const, label: 'Newton ‖R‖' },
+          { value: 'campo' as const, label: 'Campo ‖R‖' },
         ]}
         value={panel}
         onChange={setPanel}
       />
     </div>
   )
-  return panel === 'pushover' ? <PushoverPanel tabs={tabs} /> : <NewtonDetalle tabs={tabs} />
+  return panel === 'pushover' ? <PushoverPanel tabs={tabs} /> : <CampoZoom tabs={tabs} />
 }

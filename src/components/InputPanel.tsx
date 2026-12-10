@@ -27,6 +27,8 @@ export function InputPanel() {
       setU4Comp: st.setU4Comp,
       resetU4: st.resetU4,
       setLimitarFy: st.setLimitarFy,
+      abierto: st.datosAbiertos,
+      setAbierto: st.setDatosAbiertos,
     })),
   )
   const { params } = s
@@ -35,39 +37,57 @@ export function InputPanel() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Card title="Datos">
-        <div className="flex flex-col gap-3">
-          <Segmented
-            options={[
-              { value: 2, label: '2 GDL · armadura' },
-              { value: 3, label: '3 GDL · pórtico' },
-            ]}
-            value={params.ngdl}
-            onChange={s.setNgdl}
-          />
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-            {CAMPOS.map((c) => (
-              <NumberField
-                key={`${c.clave}-${params[c.clave]}`}
-                stacked
-                label={c.label}
-                unit={c.unit}
-                min={c.min}
-                value={params[c.clave]}
-                onCommit={(v) => s.setParam(c.clave, v)}
-              />
-            ))}
-            <NumberField
-              key={`esc-${s.escala}`}
-              stacked
-              label="Escala visual"
-              unit="×"
-              min={1e-9}
-              value={s.escala}
-              onCommit={s.setEscala}
+      <Card
+        title="Datos"
+        right={
+          <MiniButton
+            onClick={() => s.setAbierto(!s.abierto)}
+            title={s.abierto ? 'Minimizar datos' : 'Mostrar datos'}
+          >
+            {s.abierto ? '▾ Minimizar' : '▸ Editar'}
+          </MiniButton>
+        }
+      >
+        {s.abierto ? (
+          <div className="flex flex-col gap-3">
+            <Segmented
+              options={[
+                { value: 2, label: '2 GDL · armadura' },
+                { value: 3, label: '3 GDL · pórtico' },
+              ]}
+              value={params.ngdl}
+              onChange={s.setNgdl}
             />
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+              {CAMPOS.map((c) => (
+                <NumberField
+                  key={`${c.clave}-${params[c.clave]}`}
+                  stacked
+                  label={c.label}
+                  unit={c.unit}
+                  min={c.min}
+                  value={params[c.clave]}
+                  onCommit={(v) => s.setParam(c.clave, v)}
+                />
+              ))}
+              <NumberField
+                key={`esc-${s.escala}`}
+                stacked
+                label="Escala visual"
+                unit="×"
+                min={1e-9}
+                value={s.escala}
+                onCommit={s.setEscala}
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <p className="font-mono text-xs leading-5 text-slate-600">
+            {params.ngdl === 2 ? 'Armadura 2 GDL' : 'Pórtico 3 GDL'} · A = {params.A} · E = {params.E}
+            {params.ngdl === 3 && <> · I = {params.I}</>} · fy = {params.fy} · nudo 4 = ({params.x4},{' '}
+            {params.y4}) · escala {s.escala}×
+          </p>
+        )}
       </Card>
 
       <Card

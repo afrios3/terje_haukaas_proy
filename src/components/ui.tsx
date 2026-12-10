@@ -49,13 +49,15 @@ export function NumberField({
   step?: number | 'any'
   stacked?: boolean // etiqueta arriba del campo (formato compacto en 2 columnas)
 }) {
-  const [draft, setDraft] = useState(String(value))
+  // se muestran como máximo 10 cifras significativas; el valor solo se aplica si se editó
+  const inicial = String(+value.toPrecision(10))
+  const [draft, setDraft] = useState(inicial)
   const num = Number(draft)
   const invalido = draft.trim() === '' || !Number.isFinite(num) || (min !== undefined && num < min)
 
   const commit = () => {
-    if (invalido) setDraft(String(value))
-    else if (num !== value) onCommit(num)
+    if (invalido) setDraft(inicial)
+    else if (draft !== inicial && num !== value) onCommit(num)
   }
 
   return (
@@ -78,7 +80,7 @@ export function NumberField({
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit()
-          if (e.key === 'Escape') setDraft(String(value))
+          if (e.key === 'Escape') setDraft(inicial)
         }}
         className={`w-full rounded-lg border bg-slate-50 px-2 py-1 text-right font-mono text-sm outline-none focus:bg-white focus:ring-2 ${
           invalido

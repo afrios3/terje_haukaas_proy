@@ -36,8 +36,11 @@ Curso *Análisis No Lineal* · UTPL · grupo GRISS.
   alrededor de la solución ★, con las iteraciones del paso λ y la flecha de R.
   El arrastre queda dentro de la caja y, al soltar a menos de 12 px de ★, u₄ salta a la
   solución (también con **Ir a ★** o la tecla **S**).
-- **Pestaña Newton ‖R‖** (izquierda): convergencia por iteración, tabla de pasos
+- **Campo ‖R‖ · detalle** (pestaña izquierda): zoom ×1–×8 de la caja del plot con grilla
+  81×81, iteraciones del paso λ con flechas, ★ y u₄; arrastrar dentro mueve u₄ (snap a ★).
+- **Vista Newton** (derecha): convergencia ‖R‖ por iteración, tabla de pasos
   (clic = elegir λ) y CSV del camino de equilibrio.
+- **Datos** se puede minimizar para dar más espacio al pushover y al detalle del campo.
 
 ### Compartir
 - **Exportar**: CSV (estados, pushover, camino de Newton), SVG/PNG (plot y diagramas).
@@ -94,8 +97,8 @@ src/
   engine/        linalg, node, element (backbone), analysis (estados, pushover,
                  residual, K_t, Newton-Raphson, campo ‖R‖)
   components/    InputPanel, StructureCanvas + CampoCapa, NewtonPanel, PanelIzquierdo
-                 (PushoverPanel | NewtonDetalle), StatePanel (Tabla | DofDiagrams |
-                 BackbonesView), Header, ui
+                 (PushoverPanel | CampoZoom), StatePanel (Tabla | DofDiagrams |
+                 BackbonesView | NewtonPasos), Header, ui
   lib/           formato, ejes, colores, exportación, estado en la URL, useCampo
   store.ts       estado global (Zustand)
 scripts/         motor.py y generador de referencia

@@ -63,8 +63,49 @@ export interface ImagenCampo {
   piso: number
 }
 
-/** campo ‖R‖ en la grilla y su imagen (log10, piso 1e-3·max) */
+/** imagen (data URL) del campo ‖R‖: log10 con piso 1e-3·máx, fila superior = uy mayor */
+export function imagenDeCampo(c: CampoResidual): ImagenCampo | null {
+  const n = c.ux.length
+  const todos = c.z.flat()
+  const zMax = Math.max(...todos)
+  const zMin = Math.min(...todos)
+  const piso = Math.max(1e-3 * zMax, 1e-12)
+  const l0 = Math.log10(piso)
+  const l1 = Math.log10(Math.max(zMax, piso * 10))
+  const lienzo = document.createElement('canvas')
+  lienzo.width = n
+  lienzo.height = n
+  const ctx = lienzo.getContext('2d')
+  if (!ctx) return null
+  const img = ctx.createImageData(n, n)
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const t = (Math.log10(Math.max(c.z[i][j], piso)) - l0) / (l1 - l0)
+      const [r, g, b] = viridis(t)
+      const k = 4 * ((n - 1 - i) * n + j)
+      img.data[k] = r
+      img.data[k + 1] = g
+      img.data[k + 2] = b
+      img.data[k + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  return { url: lienzo.toDataURL(), zMin, zMax, piso }
+}
+
+/** campo ‖R‖ de la capa del plot principal (grilla N_CAMPO) */
 export function useImagenCampo(info: InfoCampo): ImagenCampo | null {
+  return useImagen(info.activo, info.lam, info.centro, info.rango, N_CAMPO)
+}
+
+/** campo ‖R‖ en una caja cualquiera (zoom del panel izquierdo) */
+export function useImagen(
+  activo: boolean,
+  lam: number,
+  centro: P,
+  rango: P,
+  n: number,
+): ImagenCampo | null {
   const s = useApp(
     useShallow((st) => ({
       modelo: st.modelo,
@@ -74,41 +115,9 @@ export function useImagenCampo(info: InfoCampo): ImagenCampo | null {
     })),
   )
   return useMemo(() => {
-    if (!info.activo) return null
-    const c: CampoResidual = campoResidual(
-      s.modelo,
-      info.lam,
-      s.Fref,
-      info.centro,
-      info.rango,
-      N_CAMPO,
-      s.limitarFy,
-      s.b,
+    if (!activo) return null
+    return imagenDeCampo(
+      campoResidual(s.modelo, lam, s.Fref, centro, rango, n, s.limitarFy, s.b),
     )
-    const todos = c.z.flat()
-    const zMax = Math.max(...todos)
-    const zMin = Math.min(...todos)
-    const piso = Math.max(1e-3 * zMax, 1e-12)
-    const l0 = Math.log10(piso)
-    const l1 = Math.log10(Math.max(zMax, piso * 10))
-    const lienzo = document.createElement('canvas')
-    lienzo.width = N_CAMPO
-    lienzo.height = N_CAMPO
-    const ctx = lienzo.getContext('2d')
-    if (!ctx) return null
-    const img = ctx.createImageData(N_CAMPO, N_CAMPO)
-    for (let i = 0; i < N_CAMPO; i++) {
-      for (let j = 0; j < N_CAMPO; j++) {
-        const t = (Math.log10(Math.max(c.z[i][j], piso)) - l0) / (l1 - l0)
-        const [r, g, b] = viridis(t)
-        const k = 4 * ((N_CAMPO - 1 - i) * N_CAMPO + j) // fila superior = uy mayor
-        img.data[k] = r
-        img.data[k + 1] = g
-        img.data[k + 2] = b
-        img.data[k + 3] = 255
-      }
-    }
-    ctx.putImageData(img, 0, 0)
-    return { url: lienzo.toDataURL(), zMin, zMax, piso }
-  }, [info.activo, info.lam, info.centro, info.rango, s.modelo, s.Fref, s.limitarFy, s.b])
+  }, [activo, lam, centro, rango, n, s.modelo, s.Fref, s.limitarFy, s.b])
 }

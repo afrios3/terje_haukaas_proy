@@ -7,8 +7,8 @@ import { calcularEstados, caminoEquilibrio, construirModelo } from './engine/ind
 import type { Estado, MetodoNR, Modelo, ModelParams, NGdl, PasoNR } from './engine/index.ts'
 import { escribirURL, leerURL } from './lib/url.ts'
 
-export type Vista = 'tabla' | 'diagramas' | 'backbones'
-export type PanelIzq = 'pushover' | 'newton'
+export type Vista = 'tabla' | 'diagramas' | 'backbones' | 'newton'
+export type PanelIzq = 'pushover' | 'campo'
 export type ParamNumerico = Exclude<keyof ModelParams, 'ngdl'>
 
 export const DEFAULT_PARAMS: ModelParams = {
@@ -44,6 +44,7 @@ interface AppState {
   eleSel: number // 0..2
   vista: Vista
   panelIzq: PanelIzq
+  datosAbiertos: boolean
 
   modelo: Modelo
   estado: Estado
@@ -72,6 +73,7 @@ interface AppState {
   setEleSel: (k: number) => void
   setVista: (v: Vista) => void
   setPanelIzq: (p: PanelIzq) => void
+  setDatosAbiertos: (on: boolean) => void
 }
 
 const ceros = (ngdl: NGdl) => new Array<number>(ngdl).fill(0)
@@ -96,6 +98,7 @@ const INICIAL = leerURL({
   eleSel: 0,
   vista: 'tabla',
   panelIzq: 'pushover',
+  datosAbiertos: true,
 })
 
 type EntradaCamino = Pick<
@@ -258,6 +261,7 @@ export const useApp = create<AppState>()((set, get) => {
     setEleSel: (eleSel) => set({ eleSel }),
     setVista: (vista) => set({ vista }),
     setPanelIzq: (panelIzq) => set({ panelIzq }),
+    setDatosAbiertos: (datosAbiertos) => set({ datosAbiertos }),
   }
 })
 
