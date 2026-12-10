@@ -13,7 +13,8 @@ import type { Modelo } from '../engine/index.ts'
 import { GRADIENTE_VIRIDIS } from '../lib/colormap.ts'
 import { fmt } from '../lib/format.ts'
 import { centroCampo, pasoDeLam, useApp } from '../store.ts'
-import { CampoSVG, useImagenCampo, useInfoCampo } from './CampoCapa.tsx'
+import { useImagenCampo, useInfoCampo } from '../lib/useCampo.ts'
+import { CampoSVG } from './CampoCapa.tsx'
 
 type P = [number, number]
 const SNAP_PX = 12
