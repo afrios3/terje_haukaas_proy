@@ -112,15 +112,28 @@ class Element:
 
     # ------------------------------------------------------------------ fuerzas
     # obtener fuerza basica a partir de desplazamiento local
-    def get_b_force(self, ub):
-        # ub - desplazamientos básicos del elemento
-        ub = np.array(ub)
-        kb = self._get_stiffness()
-        b_force = kb @ ub
+    # def get_b_force(self, ub):
+    #     # ub - desplazamientos básicos del elemento
+    #     ub = np.array(ub)
+    #     kb = self._get_stiffness()
+    #     b_force = kb @ ub
         
-        # no se considera la fuerza axial de compresión (negativa) que exceda fy*A
+    #     # no se considera la fuerza axial de compresión (negativa) que exceda fy*A
         
-        return b_force
+    #     return b_force
+    def get_b_force(self, ub, b=0.02):
+        ub = np.array(ub, dtype=float).reshape(-1, 1)
+        qb = self._get_stiffness() @ ub          # elástico (kb·ub): 1x1 armadura, 3x1 pórtico
+
+        k  = self.E * self.A / self.length       # rigidez axial
+        Ny = self.fy * self.A                    # fuerza de fluencia
+        uy = Ny / k                              # deformación de fluencia
+        u  = ub[0, 0]                            # componente axial (armadura y pórtico)
+
+        if abs(u) > uy:                          # rama plástica (simétrica tracción/compresión)
+            qb[0, 0] = np.sign(u) * (Ny + b * k * (abs(u) - uy))
+
+        return qb
     
     # obtener fuerza local a partir de fuerza básica
     def get_l_force(self, fb):
@@ -136,6 +149,18 @@ class Element:
         fl = np.array(fl)
         Tlg = self.get_Tlg()
         fg = Tlg.T @ fl
+        return fg
+
+    def get_fg_from_ug(self, ug, b=0.02):
+        # ug: [uxi, uyi, (θi), uxj, uyj, (θj)] -> 4 (2 GDL) o 6 (3 GDL) valores
+        ug = np.asarray(ug, dtype=float).reshape(-1, 1)
+        ul = self.get_l_disp(ug)     # Global -> Local   (Tlg)
+        ub = self.get_b_disp(ul)     # Local  -> Básico  (Tbl)
+        qb = self.get_b_force(ub, b)
+        # qb = self.get_b_force(ub)    # Básico: ley del material (kb·ub)
+        pl = self.get_l_force(qb)    # Básico -> Local   (Tblᵀ)
+        fg = self.get_g_force(pl)    # Local  -> Global  (Tlgᵀ)
+        # return fg.ravel()
         return fg
 
     def plot(self, ax):

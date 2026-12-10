@@ -108,9 +108,24 @@ export class Element {
   }
 
   // ------------------------------------------------------------ fuerzas
-  /** fuerza básica a partir del desplazamiento básico: qb = kb·ub (elástica, como motor.py) */
-  getBForce(ub: Vec): Vec {
-    return matVec(this.getStiffness(), ub)
+  /**
+   * fuerza básica qb = kb·ub con backbone bilineal en la componente axial (como motor.py):
+   * |ub| > uy → N = sign(ub)·(Ny + b·k·(|ub| − uy)),  k = E·A/L, Ny = fy·A, uy = Ny/k.
+   * b = 0 elastoplástico perfecto, b = 1 elástico. Sin memoria (carga monótona).
+   */
+  getBForce(ub: Vec, b = 0.02): Vec {
+    const qb = matVec(this.getStiffness(), ub)
+    const k = (this.E * this.A) / this.length
+    const Ny = this.fy * this.A
+    const uy = Ny / k
+    const u = ub[0]
+    if (Math.abs(u) > uy) qb[0] = Math.sign(u) * (Ny + b * k * (Math.abs(u) - uy))
+    return qb
+  }
+
+  /** cadena completa Global → Básico → Global: Fg = Tlgᵀ Tblᵀ qb(Tbl Tlg ug) */
+  getFgFromUg(ug: Vec, b = 0.02): Vec {
+    return this.getGForce(this.getLForce(this.getBForce(this.getBDisp(this.getLDisp(ug)), b)))
   }
 
   /** fuerza local a partir de la básica: pl = Tblᵀ·qb */

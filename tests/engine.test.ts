@@ -4,8 +4,15 @@ import {
   Element,
   Node,
   calcularEstados,
+  caminoEquilibrio,
+  campoResidual,
   construirModelo,
   curvaPushover,
+  fResistente,
+  kTangente,
+  norma,
+  residual,
+  resolver,
   matMul,
   matVec,
   transpose,
@@ -93,13 +100,18 @@ describe('Equilibrio y simetría', () => {
     })
   }
 
-  it('límite fy·A: |N| ≤ fy·A y marca fluencia', () => {
+  it('backbone b = 0: |N| ≤ fy·A y marca fluencia', () => {
     const m = construirModelo({ ...PROPS, ngdl: 2, x4: 150, y4: -300 })
-    const est = calcularEstados(m, [0.3, -1.0], true)
+    const est = calcularEstados(m, [0.3, -1.0], true, 0)
     for (const e of est.elementos) {
       expect(Math.abs(e.qb[0])).toBeLessThanOrEqual(e.Ny + 1e-12)
     }
     expect(est.elementos.some((e) => e.fluye)).toBe(true)
+  })
+
+  it('backbone b = 1 equivale a elástico', () => {
+    const m = construirModelo({ ...PROPS, ngdl: 2, x4: 150, y4: -300 })
+    cerca(calcularEstados(m, [2, -3], true, 1).Ff, calcularEstados(m, [2, -3], false).Ff)
   })
 
   it('pushover: empieza en 0 y termina en el estado actual', () => {
@@ -120,6 +132,7 @@ interface Caso {
   y4: number
   u4: number[]
   limitar_fy: boolean
+  b?: number
   esperado: {
     ua: number[]
     Fa: number[]
@@ -153,10 +166,10 @@ describe.skipIf(!hayReferencia)('Motor TS = motor.py (referencia.json)', () => {
     : { props: PROPS, casos: [] as Caso[] }
 
   for (const c of ref.casos) {
-    const nombre = `${c.ngdl} GDL, nudo4=(${c.x4}, ${c.y4}), u4=[${c.u4}], fy ${c.limitar_fy ? 'sí' : 'no'}`
+    const nombre = `${c.ngdl} GDL, nudo4=(${c.x4}, ${c.y4}), u4=[${c.u4}], backbone ${c.limitar_fy ? `b=${c.b ?? 0.02}` : 'no'}`
     it(nombre, () => {
       const m = construirModelo({ ...ref.props, ngdl: c.ngdl, x4: c.x4, y4: c.y4 })
-      const est = calcularEstados(m, c.u4, c.limitar_fy)
+      const est = calcularEstados(m, c.u4, c.limitar_fy, c.b ?? 0.02)
       const esp = c.esperado
 
       est.elementos.forEach((e, k) => {
@@ -174,6 +187,126 @@ describe.skipIf(!hayReferencia)('Motor TS = motor.py (referencia.json)', () => {
       expect(est.libres).toEqual(esp.libres)
       cerca(est.uf, esp.uf)
       cerca(est.Ff, esp.Ff)
+    })
+  }
+})
+
+// ------------------------------------------------------------------ no lineal
+describe('Residual y Newton-Raphson', () => {
+  const m = construirModelo({ ...PROPS, ngdl: 2, x4: 150, y4: -300 })
+
+  it('F̃(u) = Ff de calcularEstados y R = λF − F̃', () => {
+    for (const u of [[0.5, -0.3], [5, -3], [-2, 1]]) {
+      cerca(fResistente(m, u), calcularEstados(m, u).Ff)
+      const R = residual(m, u, 0.7, [20, -240])
+      cerca(R, [0.7 * 20, 0.7 * -240].map((f, k) => f - fResistente(m, u)[k]))
+    }
+  })
+
+  it('K_t elástica = [[60.788, 0], [0, 413.062]]', () => {
+    cerca(kTangente(m, [0, 0]), [[60.78831044840755, 0], [0, 413.06173479363014]], 1e-9)
+  })
+
+  it('K_t = derivada numérica de F̃ (fuera de los quiebres)', () => {
+    const u = [3, -2]
+    const h = 1e-6
+    const K = kTangente(m, u)
+    for (let j = 0; j < 2; j++) {
+      const up = [...u]
+      up[j] += h
+      const um = [...u]
+      um[j] -= h
+      const Fp = fResistente(m, up)
+      const Fm = fResistente(m, um)
+      for (let i = 0; i < 2; i++) expect(K[i][j]).toBeCloseTo((Fp[i] - Fm[i]) / (2 * h), 4)
+    }
+  })
+
+  it('resolver: solución y singularidad', () => {
+    cerca(resolver([[2, 1], [1, 3]], [3, 5])!, [0.8, 1.4])
+    expect(resolver([[0, 0], [0, 0]], [1, 1])).toBeNull()
+    expect(resolver([[1, 2], [2, 4]], [1, 1])).toBeNull()
+  })
+
+  it('camino F=(20,−240), b=0.02: u(λ=1) = (5.6920, −3.2702), 2 iteraciones en λ=0.9', () => {
+    const p = caminoEquilibrio(m, [20, -240], { nPasos: 10 })
+    expect(p).toHaveLength(10)
+    expect(p.every((s) => s.ok)).toBe(true)
+    expect(p[8].iters.length - 1).toBe(2)
+    expect(p[9].u[0]).toBeCloseTo(5.692, 3)
+    expect(p[9].u[1]).toBeCloseTo(-3.2702, 3)
+    expect(norma(residual(m, p[9].u, 1, [20, -240]))).toBeLessThan(1e-6)
+  })
+
+  it('NR modificado (K inicial): 766 y 828 iteraciones en λ = 0.9 y 1.0', () => {
+    const p = caminoEquilibrio(m, [20, -240], { nPasos: 10, metodo: 'inicial', maxIt: 5000 })
+    expect(p[8].iters.length - 1).toBe(766)
+    expect(p[9].iters.length - 1).toBe(828)
+  })
+
+  it('b = 0, F=(20,−300): sin equilibrio, el camino se detiene (singular)', () => {
+    const p = caminoEquilibrio(m, [20, -300], { nPasos: 20, b: 0 })
+    expect(p.at(-1)!.ok).toBe(false)
+    expect(p.at(-1)!.motivo).toBe('singular')
+    expect(p.at(-1)!.lam).toBeCloseTo(0.75, 12)
+  })
+
+  it('campo: grilla n×n, centro y valor = ‖R‖', () => {
+    const c = campoResidual(m, 1, [20, -240], [1, -1], [2, 3], 5)
+    expect(c.ux).toHaveLength(5)
+    expect(c.z).toHaveLength(5)
+    cerca([c.ux[0], c.ux[4], c.uy[0], c.uy[4]], [-1, 3, -4, 2])
+    expect(c.z[2][2]).toBeCloseTo(norma(residual(m, [1, -1], 1, [20, -240])), 12)
+  })
+})
+
+interface CaminoRef {
+  F_ref: number[]
+  limitar_fy: boolean
+  b: number
+  n_pasos: number
+  metodo: 'tangente' | 'inicial'
+  max_it: number
+  pasos: { lam: number; u: number[]; n_iter: number; norma_final: number; ok: boolean; motivo: string | null }[]
+}
+interface CampoRef {
+  lam: number
+  F_ref: number[]
+  b: number
+  u: number[]
+  norma: number
+}
+
+describe.skipIf(!hayReferencia)('Newton y campo TS = Python (referencia.json)', () => {
+  const ref = hayReferencia
+    ? (JSON.parse(readFileSync(RUTA, 'utf-8')) as { props: typeof PROPS; newton?: CaminoRef[]; campo?: CampoRef[] })
+    : { props: PROPS }
+  const m = construirModelo({ ...ref.props, ngdl: 2, x4: 150, y4: -300 })
+
+  for (const c of ref.newton ?? []) {
+    it(`NR ${c.metodo}, F=[${c.F_ref}], b=${c.limitar_fy ? c.b : 'elástico'}, ${c.n_pasos} pasos`, () => {
+      const p = caminoEquilibrio(m, c.F_ref, {
+        limitarFy: c.limitar_fy,
+        b: c.b,
+        nPasos: c.n_pasos,
+        metodo: c.metodo,
+        maxIt: c.max_it,
+      })
+      expect(p).toHaveLength(c.pasos.length)
+      p.forEach((s, k) => {
+        const e = c.pasos[k]
+        expect(s.lam).toBeCloseTo(e.lam, 12)
+        expect(s.ok).toBe(e.ok)
+        expect(s.iters.length - 1).toBe(e.n_iter)
+        cerca(s.u, e.u, 1e-7)
+        if (!e.ok) expect(s.motivo).toBe(e.motivo)
+      })
+    })
+  }
+
+  for (const c of ref.campo ?? []) {
+    it(`‖R‖ en u=[${c.u}], λ=${c.lam}, b=${c.b}`, () => {
+      expect(norma(residual(m, c.u, c.lam, c.F_ref, true, c.b))).toBeCloseTo(c.norma, 8)
     })
   }
 })

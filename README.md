@@ -20,7 +20,10 @@ pushover.
   *Diagramas* (flechas por GDL con valor y color según el signo).
 - **Pushover**: camino proporcional 0 → u₄, marcas de primera fluencia por barra,
   se puede apagar.
-- **Límite fy·A** opcional sobre la fuerza axial (sin memoria, carga monótona).
+- **Backbone bilineal** opcional en la fuerza axial: N = k·ub hasta Ny = fy·A, luego
+  pendiente b·k (b = 0 elastoplástico perfecto, b = 1 elástico; sin memoria, carga monótona).
+- **Motor no lineal** (2 GDL): residual R = λ·F_ref − F̃(u), K_t = Σ Tbgᵀ·k_t·Tbg,
+  Newton-Raphson con control de cargas (tangente o K inicial) y campo ‖R(ux, uy)‖.
 - **Exportar**: CSV (estados, pushover), SVG/PNG (plot y diagramas).
 - **Enlace compartible**: el estado completo queda en la URL (`Copiar enlace`).
 
@@ -36,7 +39,7 @@ ul = Tlg·ug → ub = Tbl·ul → qb = kb·ub → pl = Tblᵀ·qb → Fg = Tlg�
 y el paso Global → All → Final usa el arreglo ID (`node.idx`): `Fa[idx] += Fg`,
 `Ff = Fa[libres]`. Convención de Haukaas: giros positivos en sentido horario.
 
-El motor TypeScript se valida contra Python (`tests/fixtures/referencia.json`, 60 casos
+El motor TypeScript se valida contra Python (`tests/fixtures/referencia.json`: 72 estados, 6 caminos de Newton-Raphson y 8 muestras de ‖R‖,
 generados con `scripts/generar_referencia.py`), más pruebas de las Ec. (14) y (16),
 cuerpo rígido, equilibrio y `Ff = Kf·uf`.
 
