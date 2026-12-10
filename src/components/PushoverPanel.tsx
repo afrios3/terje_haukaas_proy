@@ -1,6 +1,7 @@
 // Pushover: camino proporcional u(λ) = λ·u4, λ ∈ [0, 1]. Se puede encender y apagar;
 // apagado no se calcula ni se dibuja nada.
 import { useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { curvaPushover } from '../engine/index.ts'
 import { COLORES_FLUENCIA, fmt } from '../lib/format.ts'
@@ -12,7 +13,7 @@ import { Card, MiniButton, Segmented, Toggle } from './ui.tsx'
 const ETIQUETA_U = ['ux₄ [cm]', 'uy₄ [cm]', 'θ₄ [rad]']
 const ETIQUETA_F = ['Fx [T]', 'Fy [T]', 'M [T·cm]']
 
-export function PushoverPanel() {
+export function PushoverPanel({ tabs }: { tabs?: ReactNode }) {
   const s = useApp(
     useShallow((st) => ({
       modelo: st.modelo,
@@ -65,6 +66,7 @@ export function PushoverPanel() {
         )
       }
     >
+      {tabs}
       <Toggle label="Calcular pushover" checked={s.on} onChange={s.setOn} />
       {s.on && curva && (
         <div className="mt-2 flex flex-col gap-2">

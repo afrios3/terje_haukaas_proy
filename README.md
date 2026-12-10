@@ -30,6 +30,10 @@ pushover.
 - **Campo ‖R(ux, uy)‖** sobre el plot (log10, piso 1e-3·máx): caja ±Δux, ±Δuy alrededor de ★,
   iteraciones de Newton del paso λ, flecha del residual R, arrastre limitado a la caja y
   ajuste a ★ al soltar a menos de 12 px. Sin equilibrio → aviso con el mínimo de ‖R‖.
+- **Pestaña Newton ‖R‖** (izquierda): convergencia ‖R‖ por iteración (log) de todos los pasos,
+  tabla de pasos λ (clic para elegir λ) y CSV del camino de equilibrio.
+- **Vista Backbones** (derecha): N(ub) de cada barra con el estado actual y los estados del
+  camino de Newton coloreados por λ.
 - **Exportar**: CSV (estados, pushover), SVG/PNG (plot y diagramas).
 - **Enlace compartible**: el estado completo queda en la URL (`Copiar enlace`).
 

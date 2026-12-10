@@ -7,7 +7,8 @@ import { calcularEstados, caminoEquilibrio, construirModelo } from './engine/ind
 import type { Estado, MetodoNR, Modelo, ModelParams, NGdl, PasoNR } from './engine/index.ts'
 import { escribirURL, leerURL } from './lib/url.ts'
 
-export type Vista = 'tabla' | 'diagramas'
+export type Vista = 'tabla' | 'diagramas' | 'backbones'
+export type PanelIzq = 'pushover' | 'newton'
 export type ParamNumerico = Exclude<keyof ModelParams, 'ngdl'>
 
 export const DEFAULT_PARAMS: ModelParams = {
@@ -42,6 +43,7 @@ interface AppState {
   pushoverComp: 0 | 1 | 2 // 0 ux, 1 uy, 2 θ
   eleSel: number // 0..2
   vista: Vista
+  panelIzq: PanelIzq
 
   modelo: Modelo
   estado: Estado
@@ -69,6 +71,7 @@ interface AppState {
   setPushoverComp: (comp: 0 | 1 | 2) => void
   setEleSel: (k: number) => void
   setVista: (v: Vista) => void
+  setPanelIzq: (p: PanelIzq) => void
 }
 
 const ceros = (ngdl: NGdl) => new Array<number>(ngdl).fill(0)
@@ -92,6 +95,7 @@ const INICIAL = leerURL({
   pushoverComp: 1,
   eleSel: 0,
   vista: 'tabla',
+  panelIzq: 'pushover',
 })
 
 type EntradaCamino = Pick<
@@ -253,6 +257,7 @@ export const useApp = create<AppState>()((set, get) => {
     setPushoverComp: (pushoverComp) => set({ pushoverComp }),
     setEleSel: (eleSel) => set({ eleSel }),
     setVista: (vista) => set({ vista }),
+    setPanelIzq: (panelIzq) => set({ panelIzq }),
   }
 })
 
